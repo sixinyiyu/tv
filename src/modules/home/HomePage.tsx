@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import { t } from "../../core/i18n";
-import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../design";
+import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {

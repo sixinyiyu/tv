@@ -1,6 +1,6 @@
 import { signal } from "nsh";
 import { t } from "../../core/i18n";
-import { Page, TabLayout, TabPane, type TabItem } from "../../design";
+import { Page, TabLayout, TabPane, type TabItem } from "../../ui";
 import { HomePage } from "../../modules/home/HomePage";
 import { SettingsPage } from "../../modules/settings/SettingsPage";
 
@@ -11,7 +11,7 @@ const tabs = (): readonly TabItem<TabId>[] => [
   { id: "settings", label: t("settings.title"), icon: "gear" },
 ];
 
-export function PhoneShell() {
+export function PhoneLayout() {
   const tab = signal<TabId>("home");
   return (
     <Page title={t("main.home")} bar="none">

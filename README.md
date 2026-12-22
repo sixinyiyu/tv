@@ -20,10 +20,11 @@
 ├── locales/                    # 界面文案（按领域拆分的 JSON，en + zh，`_version: 2`）
 ├── assets/                     # 图标（Android 自适应 / Windows）与启动图
 ├── src/
-│   ├── app/                    # 应用装配
+│   ├── app/                    # 应用装配：入口壳层与导航
 │   │   ├── router.ts           # Route 类型与根导航栈（createNavStack）
-│   │   └── shells/             # 形态壳层（当前仅 PhoneShell：底部 Tab 布局）
-│   ├── design/                 # 设计系统（页面只从这里取控件）
+│   │   └── layouts/            # 各设备形态的根页面布局（phone / tablet / desktop / tv）
+│   │       └── PhoneLayout.tsx # 手机布局：底部 Tab（home / settings）
+│   ├── ui/                     # 设计系统与基础控件（页面只从这里取控件，不直接用 nsh/base）
 │   │   ├── index.ts            # 统一导出入口
 │   │   ├── layout.ts           # 形态（phone/tablet/desktop/tv）、边距、列数、宽屏判断
 │   │   ├── spacing.ts          # 4pt 语义间距体系（SPACE/GAP/PAD/LAYOUT_SPACE）
@@ -33,7 +34,7 @@
 │   │   ├── interaction.tsx / motion.ts / pending.ts / selector.ts
 │   │   ├── tab-layout.tsx      # 手机底部 Tab 布局与滑动胶囊
 │   │   └── launch-cover.tsx    # 启动遮罩
-│   ├── core/                   # 跨模块基础设施（不依赖 modules/app/design）
+│   ├── core/                   # 跨模块基础设施（不依赖 modules/app/ui）
 │   │   ├── i18n.ts             # t() / tn() / uiLanguage()
 │   │   ├── lib/                # 纯逻辑：async / cache / error
 │   │   ├── store/              # 持久化基座：persist.ts（persisted()）
@@ -51,17 +52,27 @@
 ├── plugin-sdk/                 # 插件作者工具（独立 npm 包）：ntvp CLI、类型定义、模板、示例
 ├── tools/                      # 构建/发布/审计脚本（rust-lock、locales、check-plugins、release-*、mpv-windows 等）
 ├── tests/                      # 跨模块无头测试（tests/app.test.tsx）
-└── src/README.md               # src 目录约定与依赖方向
+└── README.md                   # 本文件
 ```
+
+### 目录职责速览
+
+| 目录 | 职责 | 说明 |
+|---|---|---|
+| `src/app/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈 + `nav.push/pop/replace` |
+| `src/app/layouts/` | **设备形态布局**（原 `shells/`） | 每种设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。它不是"Shell 命令壳"的意思；当前只有 `PhoneLayout`（底部 Tab：首页 / 设置），新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，并按 `src/ui/layout.ts` 的 `formFactor()` 选用 |
+| `src/ui/` | **设计系统 / 基础控件库**（原 `design/`） | 页面和模块只从这里取控件与布局 token：`layout.ts`（形态与边距）、`spacing.ts`（4pt 间距）、`page.tsx`（Page/PageBody）、`button.tsx`、`surface.tsx`、`icon.tsx`、`glass.tsx`、`tab-layout.tsx` 等。它不含业务逻辑，也不依赖任何业务模块 |
+| `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |
+| `src/modules/` | 业务模块 | 按功能内聚：页面 + 组件 + 逻辑 + 状态 + 测试（`home/`、`settings/`） |
 
 ### 目录约定与依赖方向
 
 依赖严格单向，避免循环依赖：
 
-- `App.tsx` / `src/app/**` → `src/modules/**`、`src/design/**`、`src/core/**`
-- `src/modules/<module>/**` → 自身、`src/design/**`、`src/core/**`（禁止直接 import 其他模块内部文件，跨模块通过 `src/core` 或模块 `index.ts`）
-- `src/core/**` → 不依赖 `modules`、`app`、`design`
-- `src/design/**` → 不依赖 `modules`、`app`；只依赖 `src/core` 的纯函数与偏好
+- `App.tsx` / `src/app/**` → `src/modules/**`、`src/ui/**`、`src/core/**`
+- `src/modules/<module>/**` → 自身、`src/ui/**`、`src/core/**`（禁止直接 import 其他模块内部文件，跨模块通过 `src/core` 或模块 `index.ts`）
+- `src/core/**` → 不依赖 `modules`、`app`、`ui`
+- `src/ui/**` → 不依赖 `modules`、`app`；只依赖 `src/core` 的纯函数与偏好
 
 约定：
 
@@ -92,7 +103,7 @@ src/modules/<name>/
 ```tsx
 import { Scroll, Text, View } from "nsh";
 import { t } from "../../core/i18n";
-import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../design";
+import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {
@@ -118,14 +129,14 @@ export function HomePage() {
 
 要点：
 
-- **控件只从 `src/design` 取**，不要直接用 `nsh/base` 控件或硬编码颜色/圆角/字号；颜色与圆角来自 `theme.json`（可被主题插件覆盖）。
+- **控件只从 `src/ui` 取**，不要直接用 `nsh/base` 控件或硬编码颜色/圆角/字号；颜色与圆角来自 `theme.json`（可被主题插件覆盖）。
 - **文案用 `t()` / `tn()`**（`src/core/i18n.ts`），在渲染时调用而不是模块顶层缓存；新文案在 `locales/` 对应领域 JSON 中同时写 `en` 与 `zh`，改完运行 `node tools/locales.mjs` 校验。
 - **列表用 `<Each>`、条件用 `<If>`**（nsh 内置全局组件），不要在 JSX 里直接 `.map`。
-- **间距用 `GAP` / `PAD_X` / `PAD_Y` / `LAYOUT_SPACE`**，布局与形态适配从 `src/design/layout.ts` 读取（`FORM`、`gutterX()`、`isTv()`、`posterColumns()` 等）。
+- **间距用 `GAP` / `PAD_X` / `PAD_Y` / `LAYOUT_SPACE`**，布局与形态适配从 `src/ui/layout.ts` 读取（`FORM`、`gutterX()`、`isTv()`、`posterColumns()` 等）。
 - **导航**：通过 `src/app/router.ts` 的 `nav.push / pop / replace`；新增路由时在 `Route` 联合类型与壳层/路由分发处登记。
 - **状态**：用 `src/core/store/persist.ts` 的 `persisted(key, initial, parse)`，存储键带版本号（如 `ntv.xxx.v1`），结构变更换新键、不做迁移。
-- **壳层**：`src/app/shells/PhoneShell.tsx` 目前只实现手机底部 Tab（`home` / `settings`）。需要平板/桌面/TV 壳层时，在 `src/app/shells/` 新增并接入 `src/design/layout.ts` 的 `formFactor()`。
-- **页面必须包在 `Page` 中**（`src/design/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根壳层使用 `bar="none"`。
+- **壳层**：`src/app/layouts/PhoneLayout.tsx` 目前只实现手机底部 Tab（`home` / `settings`）。需要平板/桌面/TV 壳层时，在 `src/app/layouts/` 新增并接入 `src/ui/layout.ts` 的 `formFactor()`。
+- **页面必须包在 `Page` 中**（`src/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根壳层使用 `bar="none"`。
 
 ### 2.2 运行与调试
 
@@ -265,7 +276,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 当前环境若未安装 `nsh` CLI，可先做静态检查：
 
 - `node tools/locales.mjs`（文案完整性）
-- 相对 import 解析检查、`src/design/index.ts` 导出覆盖检查
+- 相对 import 解析检查、`src/ui/index.ts` 导出覆盖检查
 - Rust crate 可单独 `cargo check`（`ext/*`）
 
 `nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.10.0 及对应 SDK/JDK 的环境执行。
@@ -293,6 +304,6 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 
 ## 6. 与原项目的关系
 
-- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{app,design,core,modules}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
+- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{app,ui,core,modules}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
 - 原项目的业务页面（首页/详情/播放/片库/插件管理/Stremio/下载/备份等）、文档（`docs/`、`docs_zh/`）与 CI 流水线不在本骨架中。
 - 许可证：Apache License 2.0（见 `LICENSE`）。

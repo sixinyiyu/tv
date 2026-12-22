@@ -2,14 +2,14 @@ import { mount, View } from "nsh";
 import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { rootStack } from "./src/app/router";
-import { PhoneShell } from "./src/app/shells";
-import { DESKTOP_TITLE_BAR_HEIGHT, FORM, LaunchCover } from "./src/design";
+import { PhoneLayout } from "./src/app/layouts";
+import { DESKTOP_TITLE_BAR_HEIGHT, FORM, LaunchCover } from "./src/ui";
 
 function App() {
   return (
     <View class="flex-1 bg-background">
       <NavStack state={rootStack} class="flex-1">
-        {() => <PhoneShell />}
+        {() => <PhoneLayout />}
       </NavStack>
       <LaunchCover />
     </View>

@@ -1,0 +1,87 @@
+{
+  "_version": 2,
+  "media.season": {
+    "en": "Season %{number}",
+    "zh": "第 %{number} 季"
+  },
+  "media.title_year": {
+    "en": "%{title} (%{year})",
+    "zh": "%{title}（%{year}）"
+  },
+  "media.favorite": {
+    "en": "Favorite",
+    "zh": "收藏"
+  },
+  "media.unfavorite": {
+    "en": "Remove from favorites",
+    "zh": "取消收藏"
+  },
+  "media.load_failed": {
+    "en": "The details failed to load",
+    "zh": "资料加载失败"
+  },
+  "media.not_found": {
+    "en": "No details found for this title",
+    "zh": "没有找到这部影视的资料"
+  },
+  "media.episodes.one": {
+    "en": "%{count} episode",
+    "zh": "%{count} 集"
+  },
+  "media.episodes.other": {
+    "en": "%{count} episodes",
+    "zh": "%{count} 集"
+  },
+  "media.list_empty": {
+    "en": "This list is empty",
+    "zh": "这个榜单暂无内容"
+  },
+  "media.line_default": {
+    "en": "Line %{number}",
+    "zh": "线路%{number}"
+  },
+  "media.episode_default": {
+    "en": "Episode %{number}",
+    "zh": "第%{number}集"
+  },
+  "media.title_season": {
+    "en": "%{title} Season %{season}",
+    "zh": "%{title} 第%{season}季"
+  },
+  "media.feature": {
+    "en": "Feature",
+    "zh": "正片"
+  },
+  "media.part": {
+    "en": "Part %{number}",
+    "zh": "第%{number}部分"
+  },
+  "media.version": {
+    "en": "Version",
+    "zh": "版本"
+  },
+  "media.quality_sd": {
+    "en": "SD",
+    "zh": "标清"
+  },
+  "media.dolby_vision": {
+    "en": "Dolby Vision",
+    "zh": "杜比视界"
+  },
+  "media.disc": {
+    "en": "Disc",
+    "zh": "原盘"
+  },
+  "media.catalogs_pinned": {
+    "en": "Pinned Catalogs",
+    "zh": "首页频道"
+  },
+  "media.choose_home_source": {
+    "en": "Use %{name} as home source",
+    "zh": "将%{name}设为首页来源"
+  },
+  "media.browse_catalog": {
+    "en": "Browse",
+    "zh": "浏览"
+  }
+}

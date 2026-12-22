@@ -1,6 +1,7 @@
 import { Scroll, Text, View } from "nsh";
+import { SectionCard } from "../../components";
 import { t } from "../../core/i18n";
-import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../ui";
+import { GAP, PAD_X, TabBarSpacer } from "../../ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {
@@ -10,11 +11,7 @@ export function HomePage() {
         <Text class="text-[22px] font-bold text-foreground">{t("main.home")}</Text>
         <View class={`flex-col ${GAP.compact}`}>
           <Each of={HOME_SECTIONS} key={(section) => section.id}>
-            {(section) => (
-              <Card padded>
-                <SectionHeader title={section().title} />
-              </Card>
-            )}
+            {(section) => <SectionCard title={section().title} />}
           </Each>
         </View>
         <TabBarSpacer />

@@ -1,8 +1,8 @@
 import { signal } from "nsh";
-import { t } from "../../core/i18n";
-import { Page, TabLayout, TabPane, type TabItem } from "../../ui";
-import { HomePage } from "../../modules/home/HomePage";
-import { SettingsPage } from "../../modules/settings/SettingsPage";
+import { t } from "../core/i18n";
+import { HomePage } from "../pages/home/HomePage";
+import { SettingsPage } from "../pages/settings/SettingsPage";
+import { Page, TabLayout, TabPane, type TabItem } from "../ui";
 
 type TabId = "home" | "settings";
 

@@ -1,8 +1,8 @@
 # NTV 精简骨架（NSH）
 
-基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.10.0**（TSX + nshm Rust，mixed 模式）的精简应用骨架：只保留最小可运行的界面壳、设计系统、核心基础设施、示例业务模块与原生扩展目录，用于后续按模块扩展。
+基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.10.0**（TSX + nshm Rust，mixed 模式）的精简应用骨架：保留最小可运行的布局、页面、组件、设计系统、核心基础设施、原生扩展与示例页面，用于后续按页面/模块扩展。
 
-> 本仓库为精简骨架分支：原项目的大量业务页面、组件、文档与 CI 流水线已移除，仅保留 `src/` 下的骨架与示例模块、`ext/` 下的原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 等运行与构建所需内容。
+> 本仓库为精简骨架分支：原项目的大量业务页面、组件、文档与 CI 流水线已移除，仅保留骨架代码、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 等运行与构建所需内容。
 
 ---
 
@@ -20,11 +20,21 @@
 ├── locales/                    # 界面文案（按领域拆分的 JSON，en + zh，`_version: 2`）
 ├── assets/                     # 图标（Android 自适应 / Windows）与启动图
 ├── src/
-│   ├── app/                    # 应用装配：入口壳层与导航
-│   │   ├── router.ts           # Route 类型与根导航栈（createNavStack）
-│   │   └── layouts/            # 各设备形态的根页面布局（phone / tablet / desktop / tv）
-│   │       └── PhoneLayout.tsx # 手机布局：底部 Tab（home / settings）
-│   ├── ui/                     # 设计系统与基础控件（页面只从这里取控件，不直接用 nsh/base）
+│   ├── router.ts               # 路由与导航：Route 类型、根导航栈、nav.push/pop/replace
+│   ├── layouts/                # 布局（Layout）：各设备形态的根页面结构
+│   │   ├── index.ts
+│   │   └── PhoneLayout.tsx     # 手机布局：底部 Tab（首页 / 设置）
+│   ├── pages/                  # 业务页面（Page）：每个页面一个目录
+│   │   ├── home/
+│   │   │   ├── HomePage.tsx
+│   │   │   ├── logic.ts        # 页面内纯逻辑/常量
+│   │   │   └── home.test.tsx
+│   │   └── settings/
+│   │       └── SettingsPage.tsx
+│   ├── components/             # 业务组件（Components）：跨页面复用的业务组件
+│   │   ├── index.ts
+│   │   └── SectionCard.tsx
+│   ├── ui/                     # 设计系统 / 基础控件库：布局 token 与通用控件
 │   │   ├── index.ts            # 统一导出入口
 │   │   ├── layout.ts           # 形态（phone/tablet/desktop/tv）、边距、列数、宽屏判断
 │   │   ├── spacing.ts          # 4pt 语义间距体系（SPACE/GAP/PAD/LAYOUT_SPACE）
@@ -34,14 +44,11 @@
 │   │   ├── interaction.tsx / motion.ts / pending.ts / selector.ts
 │   │   ├── tab-layout.tsx      # 手机底部 Tab 布局与滑动胶囊
 │   │   └── launch-cover.tsx    # 启动遮罩
-│   ├── core/                   # 跨模块基础设施（不依赖 modules/app/ui）
-│   │   ├── i18n.ts             # t() / tn() / uiLanguage()
-│   │   ├── lib/                # 纯逻辑：async / cache / error
-│   │   ├── store/              # 持久化基座：persist.ts（persisted()）
-│   │   └── prefs/              # 设备偏好：tv-mode.ts
-│   └── modules/                # 业务模块（按功能内聚，自带页面/逻辑/测试）
-│       ├── home/               # 示例模块：HomePage.tsx / logic.ts / home.test.tsx
-│       └── settings/           # 设置页：SettingsPage.tsx
+│   └── core/                   # 跨模块基础设施（不依赖 pages/components/layouts/ui）
+│       ├── i18n.ts             # t() / tn() / uiLanguage()
+│       ├── lib/                # 纯逻辑：async / cache / error
+│       ├── store/              # 持久化基座：persist.ts（persisted()）
+│       └── prefs/              # 设备偏好：tv-mode.ts
 ├── ext/                        # Rust 原生扩展（nshm native modules）
 │   ├── ntv-native/             # 插件运行时（QuickJS 沙箱）、Stremio、备份、片库索引文件
 │   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav / smb
@@ -52,58 +59,58 @@
 ├── plugin-sdk/                 # 插件作者工具（独立 npm 包）：ntvp CLI、类型定义、模板、示例
 ├── tools/                      # 构建/发布/审计脚本（rust-lock、locales、check-plugins、release-*、mpv-windows 等）
 ├── tests/                      # 跨模块无头测试（tests/app.test.tsx）
-└── README.md                   # 本文件
+└── src/README.md               # src 目录约定与依赖方向
 ```
 
 ### 目录职责速览
 
 | 目录 | 职责 | 说明 |
 |---|---|---|
-| `src/app/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈 + `nav.push/pop/replace` |
-| `src/app/layouts/` | **设备形态布局**（原 `shells/`） | 每种设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。它不是"Shell 命令壳"的意思；当前只有 `PhoneLayout`（底部 Tab：首页 / 设置），新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，并按 `src/ui/layout.ts` 的 `formFactor()` 选用 |
-| `src/ui/` | **设计系统 / 基础控件库**（原 `design/`） | 页面和模块只从这里取控件与布局 token：`layout.ts`（形态与边距）、`spacing.ts`（4pt 间距）、`page.tsx`（Page/PageBody）、`button.tsx`、`surface.tsx`、`icon.tsx`、`glass.tsx`、`tab-layout.tsx` 等。它不含业务逻辑，也不依赖任何业务模块 |
+| `src/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈（`createNavStack`）+ `nav.push/pop/replace` |
+| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前只有 `PhoneLayout`（底部 Tab：首页 / 设置）；新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，按 `src/ui/layout.ts` 的 `formFactor()` 选用 |
+| `src/pages/` | **业务页面（Pages）** | 每个页面一个目录（如 `pages/home/`、`pages/settings/`）：页面组件 + 页面内逻辑 + 测试。页面最外层必须是 `Page`（`NavStack` 要求） |
+| `src/components/` | **业务组件（Components）** | 跨页面复用的业务组件（如 `SectionCard`）；页面内专用的组件可放页面目录下 |
+| `src/ui/` | **设计系统 / 基础控件库** | 页面与组件只从这里取控件与布局 token：`layout.ts`（形态与边距）、`spacing.ts`（4pt 间距）、`page.tsx`（Page/PageBody）、`button.tsx`、`surface.tsx`、`icon.tsx`、`glass.tsx`、`tab-layout.tsx` 等；不含业务逻辑 |
 | `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |
-| `src/modules/` | 业务模块 | 按功能内聚：页面 + 组件 + 逻辑 + 状态 + 测试（`home/`、`settings/`） |
 
-### 目录约定与依赖方向
+### 依赖方向（单向）
 
-依赖严格单向，避免循环依赖：
+- `App.tsx` / `src/router.ts` / `src/layouts/**` → `src/pages/**`、`src/components/**`、`src/ui/**`、`src/core/**`
+- `src/pages/**` → 自身、`src/components/**`、`src/ui/**`、`src/core/**`
+- `src/components/**` → `src/ui/**`、`src/core/**`（不依赖 `pages`、`layouts`）
+- `src/core/**` → 不依赖 `pages`、`components`、`layouts`、`ui`
+- `src/ui/**` → 不依赖 `pages`、`components`、`layouts`；只依赖 `src/core` 的纯函数与偏好
 
-- `App.tsx` / `src/app/**` → `src/modules/**`、`src/ui/**`、`src/core/**`
-- `src/modules/<module>/**` → 自身、`src/ui/**`、`src/core/**`（禁止直接 import 其他模块内部文件，跨模块通过 `src/core` 或模块 `index.ts`）
-- `src/core/**` → 不依赖 `modules`、`app`、`ui`
-- `src/ui/**` → 不依赖 `modules`、`app`；只依赖 `src/core` 的纯函数与偏好
-
-约定：
+### 其他约定
 
 - 根目录 `App.tsx`、`nsh.json`、`theme.json`、`locales/`、`tsconfig.json` 为 nsh 约定，保持原位。
-- `ext/` 路径与 crate 名被 `tools/`、`nsh.json`、`plugin-sdk` 引用，保持不动。
-- 测试文件使用 `*.test.tsx`（`nsh test` 自动发现）：单元测试放对应模块/目录内，跨模块流程测试放 `tests/`。
+- `ext/`（Rust extensions）、`plugin-sdk/`、`tools/` 路径保持不变（构建与发布脚本引用）。
+- 测试文件使用 `*.test.tsx`（`nsh test` 自动发现）：页面/组件单元测试放对应目录内，跨模块流程测试放 `tests/`。
 - 页面最外层必须是 `Page`（`NavStack` 要求）。
 
 ---
 
 ## 2. 如何编写页面与逻辑
 
-### 2.1 新增一个业务模块
+### 2.1 新增一个页面
 
-以 `src/modules/home/` 为模板，在 `src/modules/<name>/` 下组织：
+在 `src/pages/<name>/` 下组织（参考 `src/pages/home/`）：
 
 ```
-src/modules/<name>/
+src/pages/<name>/
 ├── <Name>Page.tsx      # 页面组件（最外层为 <Page>）
-├── components/         # 模块内组件（可选）
-├── logic.ts            # 纯函数/常量（可单测）
-├── store.ts            # 模块状态（基于 core/store/persist.ts，可选）
-└── <name>.test.tsx     # 模块单元测试
+├── logic.ts            # 页面内纯函数/常量（可单测）
+├── store.ts            # 页面状态（基于 core/store/persist.ts，可选）
+└── <name>.test.tsx     # 页面单元测试
 ```
 
-页面示例（`src/modules/home/HomePage.tsx`）：
+页面示例（`src/pages/home/HomePage.tsx`）：
 
 ```tsx
 import { Scroll, Text, View } from "nsh";
+import { SectionCard } from "../../components";
 import { t } from "../../core/i18n";
-import { Card, GAP, PAD_X, SectionHeader, TabBarSpacer } from "../../ui";
+import { GAP, PAD_X, TabBarSpacer } from "../../ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {
@@ -113,11 +120,7 @@ export function HomePage() {
         <Text class="text-[22px] font-bold text-foreground">{t("main.home")}</Text>
         <View class={`flex-col ${GAP.compact}`}>
           <Each of={HOME_SECTIONS} key={(section) => section.id}>
-            {(section) => (
-              <Card padded>
-                <SectionHeader title={section().title} />
-              </Card>
-            )}
+            {(section) => <SectionCard title={section().title} />}
           </Each>
         </View>
         <TabBarSpacer />
@@ -127,18 +130,46 @@ export function HomePage() {
 }
 ```
 
-要点：
+### 2.2 新增一个组件
+
+- 跨页面复用的业务组件放 `src/components/`，并在 `src/components/index.ts` 导出；
+- 仅单个页面使用的组件放在该页面目录下（如 `src/pages/<name>/components/`）；
+- 组件只从 `src/ui` 取基础控件，不直接使用 `nsh/base` 控件，不硬编码颜色/圆角/字号。
+
+```tsx
+// src/components/SectionCard.tsx
+import { Text, View } from "nsh";
+import { Card, GAP, SectionHeader } from "../ui";
+
+export function SectionCard(props: { title: string; description?: string }) {
+  return (
+    <Card padded>
+      <View class={GAP.compact}>
+        <SectionHeader title={props.title} />
+        {props.description ? <Text class="text-[13px] text-muted-foreground">{props.description}</Text> : null}
+      </View>
+    </Card>
+  );
+}
+```
+
+### 2.3 新增一个布局（设备形态）
+
+- 布局放 `src/layouts/`，命名 `PhoneLayout` / `TabletLayout` / `DesktopLayout` / `TvLayout`；
+- 布局负责根页面的骨架（Tab、侧栏、顶栏、内容区），内容区渲染 `src/pages/` 里的页面；
+- 按 `src/ui/layout.ts` 的 `formFactor()` 选用对应布局（当前 `App.tsx` 直接渲染 `PhoneLayout`）。
+
+### 2.4 编写要点
 
 - **控件只从 `src/ui` 取**，不要直接用 `nsh/base` 控件或硬编码颜色/圆角/字号；颜色与圆角来自 `theme.json`（可被主题插件覆盖）。
 - **文案用 `t()` / `tn()`**（`src/core/i18n.ts`），在渲染时调用而不是模块顶层缓存；新文案在 `locales/` 对应领域 JSON 中同时写 `en` 与 `zh`，改完运行 `node tools/locales.mjs` 校验。
 - **列表用 `<Each>`、条件用 `<If>`**（nsh 内置全局组件），不要在 JSX 里直接 `.map`。
 - **间距用 `GAP` / `PAD_X` / `PAD_Y` / `LAYOUT_SPACE`**，布局与形态适配从 `src/ui/layout.ts` 读取（`FORM`、`gutterX()`、`isTv()`、`posterColumns()` 等）。
-- **导航**：通过 `src/app/router.ts` 的 `nav.push / pop / replace`；新增路由时在 `Route` 联合类型与壳层/路由分发处登记。
+- **导航**：通过 `src/router.ts` 的 `nav.push / pop / replace`；新增路由时在 `Route` 联合类型与布局/路由分发处登记。
 - **状态**：用 `src/core/store/persist.ts` 的 `persisted(key, initial, parse)`，存储键带版本号（如 `ntv.xxx.v1`），结构变更换新键、不做迁移。
-- **壳层**：`src/app/layouts/PhoneLayout.tsx` 目前只实现手机底部 Tab（`home` / `settings`）。需要平板/桌面/TV 壳层时，在 `src/app/layouts/` 新增并接入 `src/ui/layout.ts` 的 `formFactor()`。
-- **页面必须包在 `Page` 中**（`src/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根壳层使用 `bar="none"`。
+- **页面必须包在 `Page` 中**（`src/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根布局使用 `bar="none"`。
 
-### 2.2 运行与调试
+### 2.5 运行与调试
 
 ```sh
 nsh check     # cargo check + tsc
@@ -304,6 +335,6 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 
 ## 6. 与原项目的关系
 
-- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{app,ui,core,modules}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
+- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{router.ts,layouts,pages,components,ui,core}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
 - 原项目的业务页面（首页/详情/播放/片库/插件管理/Stremio/下载/备份等）、文档（`docs/`、`docs_zh/`）与 CI 流水线不在本骨架中。
 - 许可证：Apache License 2.0（见 `LICENSE`）。

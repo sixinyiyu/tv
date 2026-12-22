@@ -1,8 +1,8 @@
 import { mount, View } from "nsh";
 import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
-import { rootStack } from "./src/app/router";
-import { PhoneLayout } from "./src/app/layouts";
+import { PhoneLayout } from "./src/layouts";
+import { rootStack } from "./src/router";
 import { DESKTOP_TITLE_BAR_HEIGHT, FORM, LaunchCover } from "./src/ui";
 
 function App() {

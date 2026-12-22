@@ -19,7 +19,7 @@ import {
 } from "nsh";
 import { Tab, Tabs } from "nsh/base";
 import { Haptics } from "nsh/mobile";
-import { t } from "../core/i18n";
+import { t } from "../../core/i18n";
 import { glassSurfaceClass, glassSurfaceStyle } from "./glass";
 import { Icon, type IconName } from "./icon";
 import { activeForm } from "./layout";

@@ -31,20 +31,20 @@
 │   │   │   └── home.test.tsx
 │   │   └── settings/
 │   │       └── SettingsPage.tsx
-│   ├── components/             # 业务组件（Components）：跨页面复用的业务组件
+│   ├── components/             # 组件（Components）
+│   │   ├── ui/                 # 基础控件库 / 设计系统（页面只能从这里取控件）
+│   │   │   ├── index.ts        # 统一导出入口
+│   │   │   ├── layout.ts       # 形态（phone/tablet/desktop/tv）、边距、列数、宽屏判断
+│   │   │   ├── spacing.ts      # 4pt 语义间距体系（SPACE/GAP/PAD/LAYOUT_SPACE）
+│   │   │   ├── page.tsx        # Page / PageBody / PaneLevel / DesktopChrome
+│   │   │   ├── button.tsx / surface.tsx / spinner.tsx / typography.tsx / icon.tsx
+│   │   │   ├── glass.tsx       # 液态玻璃 / 毛玻璃材质
+│   │   │   ├── interaction.tsx / motion.ts / pending.ts / selector.ts
+│   │   │   ├── tab-layout.tsx  # 手机底部 Tab 布局与滑动胶囊
+│   │   │   └── launch-cover.tsx # 启动遮罩
 │   │   ├── index.ts
-│   │   └── SectionCard.tsx
-│   ├── ui/                     # 设计系统 / 基础控件库：布局 token 与通用控件
-│   │   ├── index.ts            # 统一导出入口
-│   │   ├── layout.ts           # 形态（phone/tablet/desktop/tv）、边距、列数、宽屏判断
-│   │   ├── spacing.ts          # 4pt 语义间距体系（SPACE/GAP/PAD/LAYOUT_SPACE）
-│   │   ├── page.tsx            # Page / PageBody / PaneLevel / DesktopChrome
-│   │   ├── button.tsx / surface.tsx / spinner.tsx / typography.tsx / icon.tsx
-│   │   ├── glass.tsx           # 液态玻璃 / 毛玻璃材质
-│   │   ├── interaction.tsx / motion.ts / pending.ts / selector.ts
-│   │   ├── tab-layout.tsx      # 手机底部 Tab 布局与滑动胶囊
-│   │   └── launch-cover.tsx    # 启动遮罩
-│   └── core/                   # 跨模块基础设施（不依赖 pages/components/layouts/ui）
+│   │   └── SectionCard.tsx     # 业务组件（跨页面复用）
+│   └── core/                   # 跨模块基础设施（不依赖 pages/components/layouts）
 │       ├── i18n.ts             # t() / tn() / uiLanguage()
 │       ├── lib/                # 纯逻辑：async / cache / error
 │       ├── store/              # 持久化基座：persist.ts（persisted()）
@@ -67,19 +67,18 @@
 | 目录 | 职责 | 说明 |
 |---|---|---|
 | `src/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈（`createNavStack`）+ `nav.push/pop/replace` |
-| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前只有 `PhoneLayout`（底部 Tab：首页 / 设置）；新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，按 `src/ui/layout.ts` 的 `formFactor()` 选用 |
+| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前只有 `PhoneLayout`（底部 Tab：首页 / 设置）；新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，按 `src/components/ui/layout.ts` 的 `formFactor()` 选用 |
 | `src/pages/` | **业务页面（Pages）** | 每个页面一个目录（如 `pages/home/`、`pages/settings/`）：页面组件 + 页面内逻辑 + 测试。页面最外层必须是 `Page`（`NavStack` 要求） |
-| `src/components/` | **业务组件（Components）** | 跨页面复用的业务组件（如 `SectionCard`）；页面内专用的组件可放页面目录下 |
-| `src/ui/` | **设计系统 / 基础控件库** | 页面与组件只从这里取控件与布局 token：`layout.ts`（形态与边距）、`spacing.ts`（4pt 间距）、`page.tsx`（Page/PageBody）、`button.tsx`、`surface.tsx`、`icon.tsx`、`glass.tsx`、`tab-layout.tsx` 等；不含业务逻辑 |
+| `src/components/` | **组件（Components）** | 分两层：`components/ui/` 是基础控件库/设计系统（页面与业务组件只从这里取控件与布局 token）；`components/*.tsx` 是跨页面复用的业务组件（如 `SectionCard`）。页面内专用的组件可放页面目录下 |
 | `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |
 
 ### 依赖方向（单向）
 
-- `App.tsx` / `src/router.ts` / `src/layouts/**` → `src/pages/**`、`src/components/**`、`src/ui/**`、`src/core/**`
-- `src/pages/**` → 自身、`src/components/**`、`src/ui/**`、`src/core/**`
-- `src/components/**` → `src/ui/**`、`src/core/**`（不依赖 `pages`、`layouts`）
-- `src/core/**` → 不依赖 `pages`、`components`、`layouts`、`ui`
-- `src/ui/**` → 不依赖 `pages`、`components`、`layouts`；只依赖 `src/core` 的纯函数与偏好
+- `App.tsx` / `src/router.ts` / `src/layouts/**` → `src/pages/**`、`src/components/**`、`src/core/**`
+- `src/pages/**` → 自身、`src/components/**`（含 `components/ui/**`）、`src/core/**`
+- `src/core/**` → 不依赖 `pages`、`components`、`layouts`
+- `src/components/ui/**` → 不依赖 `pages`、`layouts`、业务组件；只依赖 `src/core` 的纯函数与偏好
+- `src/components/**`（业务组件）→ `src/components/ui/**`、`src/core/**`；不依赖 `pages`、`layouts`
 
 ### 其他约定
 
@@ -110,7 +109,7 @@ src/pages/<name>/
 import { Scroll, Text, View } from "nsh";
 import { SectionCard } from "../../components";
 import { t } from "../../core/i18n";
-import { GAP, PAD_X, TabBarSpacer } from "../../ui";
+import { GAP, PAD_X, TabBarSpacer } from "../../components/ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {
@@ -134,12 +133,12 @@ export function HomePage() {
 
 - 跨页面复用的业务组件放 `src/components/`，并在 `src/components/index.ts` 导出；
 - 仅单个页面使用的组件放在该页面目录下（如 `src/pages/<name>/components/`）；
-- 组件只从 `src/ui` 取基础控件，不直接使用 `nsh/base` 控件，不硬编码颜色/圆角/字号。
+- 组件只从 `src/components/ui` 取基础控件，不直接使用 `nsh/base` 控件，不硬编码颜色/圆角/字号。
 
 ```tsx
 // src/components/SectionCard.tsx
 import { Text, View } from "nsh";
-import { Card, GAP, SectionHeader } from "../ui";
+import { Card, GAP, SectionHeader } from "./ui";
 
 export function SectionCard(props: { title: string; description?: string }) {
   return (
@@ -157,17 +156,17 @@ export function SectionCard(props: { title: string; description?: string }) {
 
 - 布局放 `src/layouts/`，命名 `PhoneLayout` / `TabletLayout` / `DesktopLayout` / `TvLayout`；
 - 布局负责根页面的骨架（Tab、侧栏、顶栏、内容区），内容区渲染 `src/pages/` 里的页面；
-- 按 `src/ui/layout.ts` 的 `formFactor()` 选用对应布局（当前 `App.tsx` 直接渲染 `PhoneLayout`）。
+- 按 `src/components/ui/layout.ts` 的 `formFactor()` 选用对应布局（当前 `App.tsx` 直接渲染 `PhoneLayout`）。
 
 ### 2.4 编写要点
 
-- **控件只从 `src/ui` 取**，不要直接用 `nsh/base` 控件或硬编码颜色/圆角/字号；颜色与圆角来自 `theme.json`（可被主题插件覆盖）。
+- **控件只从 `src/components/ui` 取**，不要直接用 `nsh/base` 控件或硬编码颜色/圆角/字号；颜色与圆角来自 `theme.json`（可被主题插件覆盖）。
 - **文案用 `t()` / `tn()`**（`src/core/i18n.ts`），在渲染时调用而不是模块顶层缓存；新文案在 `locales/` 对应领域 JSON 中同时写 `en` 与 `zh`，改完运行 `node tools/locales.mjs` 校验。
 - **列表用 `<Each>`、条件用 `<If>`**（nsh 内置全局组件），不要在 JSX 里直接 `.map`。
-- **间距用 `GAP` / `PAD_X` / `PAD_Y` / `LAYOUT_SPACE`**，布局与形态适配从 `src/ui/layout.ts` 读取（`FORM`、`gutterX()`、`isTv()`、`posterColumns()` 等）。
+- **间距用 `GAP` / `PAD_X` / `PAD_Y` / `LAYOUT_SPACE`**，布局与形态适配从 `src/components/ui/layout.ts` 读取（`FORM`、`gutterX()`、`isTv()`、`posterColumns()` 等）。
 - **导航**：通过 `src/router.ts` 的 `nav.push / pop / replace`；新增路由时在 `Route` 联合类型与布局/路由分发处登记。
 - **状态**：用 `src/core/store/persist.ts` 的 `persisted(key, initial, parse)`，存储键带版本号（如 `ntv.xxx.v1`），结构变更换新键、不做迁移。
-- **页面必须包在 `Page` 中**（`src/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根布局使用 `bar="none"`。
+- **页面必须包在 `Page` 中**（`src/components/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根布局使用 `bar="none"`。
 
 ### 2.5 运行与调试
 
@@ -307,7 +306,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 当前环境若未安装 `nsh` CLI，可先做静态检查：
 
 - `node tools/locales.mjs`（文案完整性）
-- 相对 import 解析检查、`src/ui/index.ts` 导出覆盖检查
+- 相对 import 解析检查、`src/components/ui/index.ts` 导出覆盖检查
 - Rust crate 可单独 `cargo check`（`ext/*`）
 
 `nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.10.0 及对应 SDK/JDK 的环境执行。
@@ -335,6 +334,6 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 
 ## 6. 与原项目的关系
 
-- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{router.ts,layouts,pages,components,ui,core}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
+- 本仓库由原 NTV 的 `feature/tv` 分支精简而来：保留 nsh 根约定、`src/{router.ts,layouts,pages,components(含 ui),core}` 骨架、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 与最小测试。
 - 原项目的业务页面（首页/详情/播放/片库/插件管理/Stremio/下载/备份等）、文档（`docs/`、`docs_zh/`）与 CI 流水线不在本骨架中。
 - 许可证：Apache License 2.0（见 `LICENSE`）。

@@ -11,7 +11,7 @@
 //   for standard pages and an overscan-safe floating Back button on overlay pages.
 import { type Accessor, cleanup, context, type JSX, keyboardFrame, Scroll, Text, untracked, View } from "nsh";
 import { NavPage } from "nsh/base";
-import { t } from "../core/i18n";
+import { t } from "../../core/i18n";
 import { IconButton } from "./button";
 import { TAP_THROUGH } from "./interaction";
 import { activeForm, FORM, type FormFactor, GUTTER_X, gutterX, isTv, PAGE_END, READABLE, readableClass } from "./layout";

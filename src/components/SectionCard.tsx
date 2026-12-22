@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { Card, GAP, SectionHeader } from "../ui";
+import { Card, GAP, SectionHeader } from "./ui";
 
 export interface SectionCardProps {
   title: string;

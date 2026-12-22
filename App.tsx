@@ -3,7 +3,7 @@ import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { PhoneLayout } from "./src/layouts";
 import { rootStack } from "./src/router";
-import { DESKTOP_TITLE_BAR_HEIGHT, FORM, LaunchCover } from "./src/ui";
+import { DESKTOP_TITLE_BAR_HEIGHT, FORM, LaunchCover } from "./src/components/ui";
 
 function App() {
   return (

@@ -14,7 +14,7 @@
 // - Readable width: left-aligned up to 760pt on desktop and TV; centered into one 720pt column on tablet; full width on phone.
 import { computed, platform, screenReaderEnabled, token, windowSize } from "nsh";
 import { titleBar } from "nsh/desktop";
-import { tvModePref } from "../core/prefs/tv-mode";
+import { tvModePref } from "../../core/prefs/tv-mode";
 import { PAD_X, SPACE } from "./spacing";
 
 export type FormFactor = "phone" | "tablet" | "desktop" | "tv";

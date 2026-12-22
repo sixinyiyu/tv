@@ -1,7 +1,7 @@
 import { Scroll, Text, View } from "nsh";
 import { SectionCard } from "../../components";
 import { t } from "../../core/i18n";
-import { GAP, PAD_X, TabBarSpacer } from "../../ui";
+import { GAP, PAD_X, TabBarSpacer } from "../../components/ui";
 import { HOME_SECTIONS } from "./logic";
 
 export function HomePage() {

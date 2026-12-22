@@ -2,7 +2,7 @@ import { signal } from "nsh";
 import { t } from "../core/i18n";
 import { HomePage } from "../pages/home/HomePage";
 import { SettingsPage } from "../pages/settings/SettingsPage";
-import { Page, TabLayout, TabPane, type TabItem } from "../ui";
+import { Page, TabLayout, TabPane, type TabItem } from "../components/ui";
 
 type TabId = "home" | "settings";
 

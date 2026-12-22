@@ -4,7 +4,7 @@
 // and, for a centered spinner, `pending` (ui/pending) so a load faster than 300 ms shows nothing at all.
 // Spinner and ProgressRing draw arcs on a Canvas (Android borders colored per side cannot be drawn as a ring).
 import { Canvas, type CanvasRenderingContext2D, reduceMotion, Text, token, View, type ViewStyle } from "nsh";
-import { t } from "../core/i18n";
+import { t } from "../../core/i18n";
 import { FORM } from "./layout";
 import { GAP, LAYOUT_SPACE, PAD_X, PAD_Y } from "./spacing";
 import { DividedList } from "./surface";

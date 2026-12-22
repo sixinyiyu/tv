@@ -1,6 +1,6 @@
 import { appInfo, Text, View } from "nsh";
 import { t } from "../../core/i18n";
-import { Card, GAP, PageBody, SectionHeader } from "../../ui";
+import { Card, GAP, PageBody, SectionHeader } from "../../components/ui";
 
 export function SettingsPage() {
   const version = appInfo().version ?? "";

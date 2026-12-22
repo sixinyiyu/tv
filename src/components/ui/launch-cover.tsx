@@ -5,7 +5,7 @@
 // The sequence: the background and logo render immediately at full opacity and, once the home page is ready (hideLaunchCover), the logo grows slightly while the whole layer fades out to the home page already drawn, and then it unmounts.
 // Motion lands at once where the system asks for reduced animation.
 import { createMotion, effect, Image, signal, View } from "nsh";
-import logo from "../../assets/launch/logo@3x.png";
+import logo from "../../../assets/launch/logo@3x.png";
 import { FORM } from "./layout";
 import { DURATION, EASE } from "./motion";
 

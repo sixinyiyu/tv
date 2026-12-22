@@ -6,7 +6,7 @@ import { Icon } from "./icon";
 import { FORM, gutterX, isTv } from "./layout";
 import { focusRingClass, pressTransition, touchSlop } from "./interaction";
 import { GAP } from "./spacing";
-import { t } from "../core/i18n";
+import { t } from "../../core/i18n";
 
 /**
  * Equal-width digits, for every text whose numbers change while it is on screen or that lines up with numbers above and below:

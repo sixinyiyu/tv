@@ -1,0 +1,196 @@
+# Checks every push to main and every pull request: Rust formatting and lints, the app's type check and tests (with the plugin runtime's
+# and the player's Rust tests, which `nsh test` runs), the plugins' types, and the Java side (the committed glue AAR rebuilt from its
+# sources byte for byte, the disc and transfer tests on the desktop JVM). Packaging for Android happens in the release workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust lints, SMB, torrent and text tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            ext/ntv-i18n
+            ext/ntv-smb
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+      - name: Formatting
+        run: for crate in ntv-i18n ntv-smb ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo fmt --check); done
+      - name: Clippy
+        run: for crate in ntv-i18n ntv-smb ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo clippy --locked --all-targets -- -D warnings); done
+      - name: ntv-i18n, ntv-smb and ntv-torrent tests
+        run: for crate in ntv-i18n ntv-smb ntv-torrent; do (cd "ext/$crate" && cargo test --locked); done
+
+  app:
+    name: App type check and tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          # nsh builds the app's headless test runner in the repository's target/
+          cache-directories: target
+      - name: Translations complete and consistent
+        run: node tools/locales.mjs
+      # Pinned to match ext/*/Cargo.toml (=0.10.0)
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: v0.10.0
+      - name: The Rust dependency versions of Cargo.lock
+        run: node tools/rust-lock.mjs
+      - name: Type check (cargo check and tsc)
+        run: nsh check
+      - name: Bundle check (unknown classes and JSX structure)
+        run: nsh build
+      - name: Tests (cargo test of the app's crates and the headless UI tests)
+        run: nsh test --junit .nsh/test-results.xml
+      - name: The build kept the versions of Cargo.lock
+        run: node tools/rust-lock.mjs --check
+      - name: Plugin types
+        run: node tools/check-plugins.mjs
+
+  windows:
+    name: Windows type check and tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            ext/ntv-i18n
+            ext/ntv-smb
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
+      # Pinned to match ext/*/Cargo.toml (=0.10.0)
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: v0.10.0
+      - name: Locate LLVM libclang for QuickJS bindgen
+        shell: pwsh
+        run: |
+          $llvm = "C:\Program Files\LLVM\bin"
+          if (-not $env:LIBCLANG_PATH -and (Test-Path "$llvm\libclang.dll")) {
+            "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+      - name: The Rust dependency versions of Cargo.lock
+        run: node tools/rust-lock.mjs
+      - name: Type check (cargo check and tsc)
+        run: nsh check
+      - name: Tests (cargo test of the app's crates and headless UI tests)
+        run: nsh test --junit .nsh/test-results-windows.xml
+      - name: The build kept the versions of Cargo.lock
+        run: node tools/rust-lock.mjs --check
+      - name: ntv-i18n and ntv-smb Rust tests
+        shell: pwsh
+        run: |
+          foreach ($crate in @("ntv-i18n", "ntv-smb")) {
+            cargo test --locked --manifest-path "ext/$crate/Cargo.toml"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  sdk:
+    name: Plugin SDK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ext/ntv-native
+      - name: The engine the SDK runs plugins in (ntv-plugin)
+        run: cargo build --locked --features cli --bin ntv-plugin --manifest-path ext/ntv-native/Cargo.toml
+      - name: Install the SDK's dependencies
+        run: npm ci
+        working-directory: plugin-sdk
+      # The manifest mirror is checked against the engine, and every template is scaffolded,
+      # checked and tested: on Node and on Bun, the two runtimes the SDK supports
+      - name: SDK tests (Node)
+        run: npm test
+        working-directory: plugin-sdk
+        env:
+          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
+      - name: SDK tests (Bun)
+        run: bun test
+        working-directory: plugin-sdk
+        env:
+          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
+      # The SDK as a user gets it: packed, installed outside the repository, with the engine coming
+      # from its platform package instead of a cargo build
+      - name: The packed SDK works outside the repository
+        run: node tools/packed-smoke.mjs "$GITHUB_WORKSPACE/ext/ntv-native/target/debug/ntv-plugin"
+        working-directory: plugin-sdk
+
+  java:
+    name: Java glue and JVM tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android platform 36 (android.jar to compile against)
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" > /dev/null
+      - name: The committed glue AAR matches its sources
+        run: node ext/ntv-player/android/build-glue.mjs --check
+      - name: Disc format, text and Range header tests
+        run: node ext/ntv-player/android/test-disc.mjs
+      - name: Transfer engine tests
+        run: node ext/ntv-player/android/test-transfer.mjs

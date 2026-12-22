@@ -1,0 +1,19 @@
+{
+  "_version": 2,
+  "about.title": {
+    "en": "About",
+    "zh": "关于"
+  },
+  "about.version": {
+    "en": "Version %{version}",
+    "zh": "版本 %{version}"
+  },
+  "about.icon": {
+    "en": "%{name} icon",
+    "zh": "%{name} 图标"
+  },
+  "about.licenses": {
+    "en": "Open source licenses",
+    "zh": "开源许可"
+  }
+}

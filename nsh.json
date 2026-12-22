@@ -1,0 +1,49 @@
+{
+  "name": "NTV",
+  "id": "com.ntv.app",
+  "version": "1.3.0",
+  "build": 4,
+  "theme": "theme.json",
+  "appearance": "dark",
+  "singleInstance": true,
+  "icon": {
+    "android": {
+      "foreground": "assets/icon/foreground.png",
+      "background": "assets/icon/background.png",
+      "monochrome": "assets/icon/monochrome.png"
+    },
+    "windows": "assets/icon/windows.png"
+  },
+  "updater": {
+    "github": "Ackites/NTV",
+    "publicKey": "wkbIAjvszJ6Fa3vyx+LfcXFeSTkwSquAo7JZXR8W608="
+  },
+  "rust": [
+    "ext/ntv-native",
+    "ext/ntv-player",
+    "ext/ntv-torrent"
+  ],
+  "schemes": [
+    "stremio",
+    "magnet"
+  ],
+  "fileTypes": [
+    {
+      "name": "BitTorrent",
+      "extensions": [
+        "torrent"
+      ],
+      "mimeTypes": [
+        "application/x-bittorrent"
+      ]
+    }
+  ],
+  "android": {
+    "launchScreen": {
+      "background": "#0e0f13",
+      "image": "assets/launch/blank.png"
+    },
+    "targetSdk": 36,
+    "usesCleartextTraffic": true
+  }
+}

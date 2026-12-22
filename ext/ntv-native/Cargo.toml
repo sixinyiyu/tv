@@ -1,0 +1,72 @@
+[package]
+name = "ntv-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Exactly the same version as the stable nsh CLI (the CLI, the host and the crates must come from one source); change it together when upgrading the CLI
+nsh-core = "=0.10.0"
+serde_json = "1.0.154"
+roxmltree = "0.21.2"
+serde = { version = "1", features = ["derive"] }
+url = "2.5.9"
+base64 = "0.23.1"
+md-5 = "0.11.0"
+sha1 = "0.11.0"
+sha2 = "0.11.2"
+hmac = "0.13.0"
+hex = "0.4.3"
+log = "0.4.35"
+# The same crate and version as the QuickJS nsh uses to run TSX (changed together with nsh): the app carries only one engine
+rquickjs = { version = "=0.15.0", package = "quickjs-jit", default-features = false, features = ["std", "futures", "allocator", "disable-assertions"] }
+encoding_rs = "0.8"
+futures = { version = "0.3", default-features = false, features = ["std", "executor"] }
+futures-timer = "3"
+aes = "0.9"
+des = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
+ecb = { version = "0.2", features = ["alloc"] }
+ctr = "0.10"
+aes-gcm = "0.11"
+num-bigint = "0.4"
+getrandom = "0.4"
+spki = { version = "0.8", features = ["alloc"] }
+pkcs1 = { version = "0.8", features = ["alloc"] }
+ego-tree = "0.11"
+ureq = { version = "3.5", optional = true }
+qrcode = { version = "0.15.0", default-features = false }
+# The SMB client (the plugin's smb.list): it shares its connection pool with ntv-player
+ntv-smb = { path = "../ntv-smb" }
+# The crates' texts in the language the app shows (Texts.setLanguage sets it for every crate)
+ntv-i18n = { path = "../ntv-i18n" }
+scraper = { version = "0.29", default-features = false }
+html5ever = "0.40"
+
+[features]
+# The command line plugin runner (src/cli.rs, the ntv-plugin bin): only for debugging plugins on the computer, the app does not enable it
+cli = ["dep:ureq"]
+
+[[bin]]
+name = "ntv-plugin"
+required-features = ["cli"]
+
+[dev-dependencies]
+ureq = "3.5"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.quickjs-jit-sys]
+opt-level = 3
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation", "Win32_System_Registry"] }
+

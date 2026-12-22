@@ -1,0 +1,31 @@
+{
+  "_version": 2,
+  "sections.row_failed": {
+    "en": "This row failed to load",
+    "zh": "这一排加载失败"
+  },
+  "sections.overview": {
+    "en": "Overview",
+    "zh": "简介"
+  },
+  "sections.director": {
+    "en": "Director",
+    "zh": "导演"
+  },
+  "sections.cast": {
+    "en": "Cast & crew",
+    "zh": "演职员"
+  },
+  "sections.stills": {
+    "en": "Stills",
+    "zh": "剧照"
+  },
+  "sections.image_item": {
+    "en": "%{title} %{index} / %{total}",
+    "zh": "%{title} %{index} / %{total}"
+  },
+  "sections.related": {
+    "en": "Related",
+    "zh": "相关推荐"
+  }
+}

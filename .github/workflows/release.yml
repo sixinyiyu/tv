@@ -285,10 +285,17 @@ jobs:
         run: |
           if ($env:MPV_URL) {
             node tools/mpv-windows/fetch.mjs --url "$env:MPV_URL" --no-sync-dev --force
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
+            # The audited DLL lives in the rolling `mpv-windows` prerelease; use this repository's
+            # when it has one, else the upstream repository that publishes it (Ackites/NTV).
             node tools/mpv-windows/fetch.mjs --repo "$env:GITHUB_REPOSITORY" --no-sync-dev --force
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "no mpv-windows release in $env:GITHUB_REPOSITORY; trying Ackites/NTV"
+              node tools/mpv-windows/fetch.mjs --repo "Ackites/NTV" --no-sync-dev --force
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
           }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package Windows portable archive, installer, and updater manifest
         shell: pwsh
         env:

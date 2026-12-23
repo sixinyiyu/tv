@@ -105,14 +105,21 @@ jobs:
         run: cargo build --locked --features cli --bin ntv-plugin --manifest-path ext/ntv-native/Cargo.toml
       - name: Install the SDK's dependencies
         run: npm ci
-   
+        working-directory: plugin-sdk
+      # The manifest mirror is checked against the engine, and every template is scaffolded,
+      # checked and tested: on Node and on Bun, the two runtimes the SDK supports
       - name: SDK tests (Node)
         run: npm test
-    
+        working-directory: plugin-sdk
         env:
-          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/ta
+          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
       - name: SDK tests (Bun)
         run: bun test
-        working-directory: plug
+        working-directory: plugin-sdk
         env:
-          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/tar
+          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
+      # The SDK as a user gets it: packed, installed outside the repository, with the engine coming
+      # from its platform package instead of a cargo build
+      - name: The packed SDK works outside the repository
+        run: node tools/packed-smoke.mjs "$GITHUB_WORKSPACE/ext/ntv-native/target/debug/ntv-plugin"
+        working-directory: plugin-sdk

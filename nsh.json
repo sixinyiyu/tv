@@ -12,11 +12,13 @@
       "background": "assets/icon/background.png",
       "monochrome": "assets/icon/monochrome.png"
     },
-    "windows": "assets/icon/windows.png"
+    "windows": "assets/icon/windows.png",
+    "ios": "assets/icon/windows.png",
+    "macos": "assets/icon/windows.png",
+    "linux": "assets/icon/windows.png"
   },
   "updater": {
-    "github": "Ackites/NTV",
-    "publicKey": "wkbIAjvszJ6Fa3vyx+LfcXFeSTkwSquAo7JZXR8W608="
+    "github": "sixinyiyu/tv"
   },
   "rust": [
     "ext/ntv-native",

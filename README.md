@@ -270,10 +270,13 @@ export const catalog = {
 
 | 工具 | 版本/说明 |
 |---|---|
-| nsh CLI | 严格 **0.10.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.10.0 sh`，再 `nsh component add android`） |
+| nsh CLI | 严格 **0.10.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.10.0 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
 | Rust | 由 `rust-toolchain.toml` 锁定（rustup 自动安装） |
 | Node | 22+（`tools/*.mjs` 脚本；应用本身无 npm 依赖） |
 | Android 构建 | Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`、`ndk;27.1.12297006`）、JDK 17 |
+| iOS 构建 | macOS + Xcode（iOS 15+，模拟器运行需 iOS simulator runtime） |
+| macOS 构建 | macOS 14+ + Xcode 命令行工具 |
+| Linux 构建 | Ubuntu 24.04+，`libgtk-4-dev`、`libwebkitgtk-6.0-dev`、`clang`、`libclang-dev` |
 | Windows 构建 | MSVC 生成工具（VS 2022 C++）、WebView2 运行时、Inno Setup 6.6+（仅本地打安装包） |
 | libclang | QuickJS bindgen 需要（Linux `libclang-dev` / macOS Xcode CLT / Windows LLVM） |
 | libmpv | 仅更换/自编 LGPL `libmpv` 时需要（Android AAR 或 Windows DLL 管线） |
@@ -289,17 +292,30 @@ node tools/locales.mjs                  # 校验 locales/ 中英完整性与参�
 node tools/check-plugins.mjs            # 插件类型检查（需先跑过 nsh check）
 (cd plugin-sdk && npm ci && npm test)   # 插件 SDK 测试
 nsh package --target android --run      # Android 调试签名打包、安装、启动
+nsh package --target ios-simulator --run# iOS 模拟器打包并启动
+nsh package --target macos --run        # macOS 本地打包并启动
+nsh package --target linux --run        # Linux 本地打包并启动
 node tools/mpv-windows/fetch.mjs        # Windows：拉取已审计的 LGPL libmpv-2.dll
 nsh run                                 # Windows：启动桌面开发宿主（支持热更新）
 nsh package --target windows            # Windows：打桌面运行器与 bundle
 ```
 
-### 4.3 打包与发布脚本
+### 4.3 各平台打包
 
-- **Android**：`node tools/release-android.mjs`（`--abi arm64-v8a` 指定 ABI，`--install` 覆盖安装）——核对 `Cargo.lock`、重编 Java 胶水、使用打过补丁的 nsh 运行时（`NSH_RUNTIME`）、发布密钥（`keys/ntv-release.p12`）签名、生成 `update.json` 与 `SHA256SUMS` 到 `build/`。
-- **Windows**：`node tools/release-windows.mjs --installer`（或 `--no-installer`）——核对 `Cargo.lock`、审计 LGPL `libmpv-2.dll`、`nsh package --target windows`、生成便携 zip 与 Inno Setup 安装程序、`latest.json` 与 `SHA256SUMS`。
-- **LGPL libmpv**：Android AAR 在 `ext/ntv-player/android/mpv/`（`pack-aar.mjs` / `build.mjs`）；Windows DLL 在 `tools/mpv-windows/`（`build.mjs` / `fetch.mjs` / `audit.mjs`）。
-- **nsh 运行时补丁**：`tools/nsh-patches/` 由 `tools/nsh-runtime.mjs` 打进 Android `classes.dex`，打包时通过 `NSH_RUNTIME` 注入。
+| 平台 | 命令 | 产物 |
+|---|---|---|
+| Android | `node tools/release-android.mjs`（`--abi arm64-v8a` 指定 ABI，`--install` 覆盖安装） | `build/NTV-<版本>-<abi>.apk`（arm64-v8a / armeabi-v7a / x86_64）、`update.json`、`SHA256SUMS` |
+| iOS | `node tools/release-ios.mjs --simulator-only` 或 `--sign "<identity>" --profile <file>` | `build/NTV-<版本>-ios-simulator.zip`；签名时 `build/NTV-<版本>-ios.ipa`（未签名时 `-ios-unsigned.zip`） |
+| macOS | `nsh package --target macos --out .nsh/release/macos`（可加 `--sign -` 或 `--sign "<identity>"`），再 `tar -czf` 打包 `.app` | `NTV-<版本>-macos.tar.gz` |
+| Linux | `nsh package --target linux --out .nsh/release/linux`（可加 `--format appimage\|deb\|rpm`） | `.tar.gz`（或 `AppImage`/`.deb`/`.rpm`） |
+| Windows | `node tools/release-windows.mjs --installer`（或 `--no-installer`） | `build/NTV-<版本>-windows-x86_64.zip`、`-setup.exe`、`latest.json`、`SHA256SUMS` |
+
+说明：
+
+- Android 需要发布密钥 `keys/ntv-release.p12`（密码取 `NSH_KEYSTORE_PASSWORD` 或 `keys/ntv-release.password`）与 `NSH_RUNTIME`（`tools/nsh-runtime.mjs` 生成的补丁运行时）；脚本会核对 `Cargo.lock`、重编 Java 胶水、重新生成第三方声明。
+- Windows 需要 `libmpv-2.dll`（`tools/mpv-windows/fetch.mjs` 拉取并审计 LGPL）；`nsh.json` 的 `updater.publicKey` 已移除，不强制签名 `latest.json`。
+- iOS 需要 macOS + Xcode；未签名时只能产出模拟器 `.app` 或未签名 `.app`（无法装真机）。
+- LGPL `libmpv`：Android AAR 在 `ext/ntv-player/android/mpv/`（`pack-aar.mjs` / `build.mjs`）；Windows DLL 在 `tools/mpv-windows/`（`build.mjs` / `fetch.mjs` / `audit.mjs`）。
 
 ### 4.4 本地验证说明
 
@@ -315,20 +331,20 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 
 ## 5. 当前流水线情况
 
-**本骨架仓库当前不包含任何 CI/CD 流水线配置**（原 `.github/` 目录已整体移除，包括 `workflows/`、`ISSUE_TEMPLATE/`、`dependabot.yml`、`release.yml`、`scripts/`）：
+仓库包含两份 GitHub Actions 工作流（`.github/workflows/`）：
 
-- 没有自动触发的 `check / build / test` 流水线；
-- 没有自动发布（Android APK / Windows 安装包 / 更新清单）工作流；
-- 没有 Dependabot 自动依赖更新（也因此不会再自动产生 `dependabot/*` 分支）；
-- 没有 Issue 模板。
+| 工作流 | 触发 | 内容 |
+|---|---|---|
+| `ci.yml`（CI） | `push` 到 `feature/tv`、`pull_request`、`workflow_dispatch` | `rust`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（5 个 `ext/*` crate）、`ntv-i18n`/`ntv-smb`/`ntv-torrent` 测试；`app`：`tools/locales.mjs`、`nsh check`、`nsh build`、`nsh test`、`tools/rust-lock.mjs --check`、`tools/check-plugins.mjs`；`sdk`：构建 `ntv-plugin`、`npm ci`、Node/Bun 两套 SDK 测试 |
+| `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 `android`（3 ABI APK + `update.json`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
 
-如需恢复自动化，可参考原项目在 `.github/workflows/` 下的做法自行接入，建议至少包含：
+签名相关配置（在仓库 Settings → Environments → `release` 中设置，均为可选，缺省时对应平台走未签名/仅模拟器路径）：
 
-1. **check 流水线**（push / PR）：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（各 `ext/*` crate）、`nsh check`、`nsh build`、`nsh test`、`node tools/locales.mjs`、`node tools/check-plugins.mjs`、`plugin-sdk` 测试。
-2. **打包流水线**（tag 或手动触发）：`node tools/release-android.mjs`（需 Android SDK/JDK 与签名密钥）、`node tools/release-windows.mjs`（需 Windows + Inno Setup 6 与 `libmpv-2.dll`）。
-3. **libmpv 构建流水线**（可选）：`ext/ntv-player/android/mpv/build.mjs` 与 `tools/mpv-windows/build.mjs`。
+- `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`（Android 签名必需，否则 Android job 会失败）
+- `IOS_SIGN_IDENTITY`、`IOS_PROVISIONING_PROFILE_BASE64`（iOS 真机 `.ipa`，未配置则只出模拟器包）
+- `NSH_UPDATER_KEY`（Windows `latest.json.sig`，当前 `nsh.json` 未配置 `updater.publicKey`，可不设）
 
-> 注意：`tools/release-*.mjs`、`tools/licenses.mjs`、`tools/nsh-runtime.mjs` 中硬编码了 `ext/ntv-player/...` 等路径与 crate 名，接入流水线时保持 `ext/` 路径不变，或同步修改这些脚本。
+注意：`tools/release-*.mjs`、`tools/licenses.mjs`、`tools/nsh-runtime.mjs` 中硬编码了 `ext/ntv-player/...` 等路径与 crate 名，接入或调整流水线时保持 `ext/` 路径不变，或同步修改这些脚本。
 
 ---
 

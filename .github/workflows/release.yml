@@ -254,11 +254,16 @@ jobs:
         run: node tools/check-release.mjs "$env:TAG"
       - name: Install the Rust toolchain of rust-toolchain.toml
         run: rustup toolchain install --no-self-update
+      # NOTE: setup-nsh v1.0.0's install.ps1 splats a single NSH_COMPONENTS entry with `@compArgs`,
+      # which PowerShell enumerates character by character ("no component w"). Install the component
+      # in a separate step instead of passing `components: windows-linker` to the action.
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.10.0
-          components: windows-linker
           cache: "false"
+      - name: Install the Windows linker component
+        shell: pwsh
+        run: nsh component add windows-linker
       - name: Locate LLVM libclang for QuickJS bindgen
         shell: pwsh
         run: |

@@ -1,10 +1,10 @@
 //! The texts of NTV's Rust crates in the language the app shows.
 //!
 //! The texts live with the app's other texts in `locales/<area>.json` (rust-i18n's `_version: 2` form: a key followed by its English
-//! and Chinese, checked by `tools/locales.mjs`, which also checks each crate's `tr!` calls against them). A crate builds the areas it
-//! reads in with `include_str!` ([`Texts::parse`]) and reads them with its own `tr!`, a thin wrapper over [`tr!`] naming its
-//! [`Texts`]. nsh's `t!` reads the same files but only on the engine's thread, while most of these texts are made on plugin, download
-//! and casting threads.
+//! and Chinese, checked by `tools/locales.mjs`, which also checks each crate's `tr!` calls against them). `build.rs` collects every
+//! `locales/*.json` into `FILES`, [`TEXTS`] parses them once for every crate, and a crate reads them with its own `tr!`, a thin
+//! wrapper over [`tr!`] naming [`TEXTS`]. nsh's `t!` reads the same files but only on the engine's thread, while most of these texts
+//! are made on plugin, download and casting threads.
 //!
 //! The language is one for the process: the app sets it ([`set_language`]) to the one it shows, at start before any plugin runs and
 //! on every change. Until then it is Chinese, the language the crates' tests are written against. A plugin call carries the language of
@@ -17,9 +17,17 @@ use std::{
     collections::HashMap,
     fmt::{Display, Write},
     pin::Pin,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        LazyLock,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Context, Poll},
 };
+
+include!(concat!(env!("OUT_DIR"), "/locales.rs"));
+
+/// Every text of `locales/` (all `locales/*.json`, collected by `build.rs`), shared by every crate that depends on `ntv-i18n`.
+pub static TEXTS: LazyLock<Texts> = LazyLock::new(|| Texts::parse(FILES));
 
 /// A language of the app's texts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

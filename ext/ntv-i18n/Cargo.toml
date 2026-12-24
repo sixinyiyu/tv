@@ -3,7 +3,7 @@ name = "ntv-i18n"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "The texts of NTV's Rust crates in the language the app shows: the keys of locales/ each crate builds in, read on any thread."
+description = "The texts of NTV's Rust crates in the language the app shows: every locales/*.json built in once, read on any thread."
 
 [workspace]
 

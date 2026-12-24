@@ -113,12 +113,6 @@ export function rustSources(repo) {
     .flatMap((crate) => filesUnder(repo, `ext/${crate.name}/src`, ".rs"));
 }
 
-/** Locale areas bundled into `ntv-player` and handed to Java (`ext/ntv-player/src/i18n.rs`). */
-function javaAreas(repo) {
-  const source = readFileSync(path.join(repo, "ext", "ntv-player", "src", "i18n.rs"), "utf8");
-  return new Set([...source.matchAll(/locales\/(\w+)\.json/g)].map((m) => m[1]));
-}
-
 /** Validates every Rust `tr!` and Java `Texts.get` call against `keys` from locales/. */
 export function checkNativeTexts(repo, keys) {
   const problems = [];
@@ -139,15 +133,10 @@ export function checkNativeTexts(repo, keys) {
     }
   }
   let java = 0;
-  const areas = javaAreas(repo);
   for (const file of filesUnder(repo, "ext/ntv-player/android/java", ".java")) {
     for (const call of javaCalls(readFileSync(path.join(repo, file), "utf8"))) {
       java++;
       check(file, call, "Texts.get");
-      const area = call.key?.slice(0, call.key.indexOf("."));
-      if (call.key && !areas.has(area)) {
-        problems.push(`${file}:${call.line}: ${call.key} is in ${area}, which ntv-player does not hand to Java (src/i18n.rs)`);
-      }
     }
   }
   return { problems, rust, java };

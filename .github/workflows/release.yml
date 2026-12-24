@@ -16,8 +16,12 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      platforms:
+        description: "Platforms to build, comma separated: android,ios,macos,linux,windows (default: windows,android; use all for all five)"
+        type: string
+        default: "windows,android"
       mpv_windows_url:
-        description: "Optional override HTTPS URL for ntv-libmpv-windows-x86_64.zip"
+        description: "Optional HTTPS URL of a Windows libmpv-2.dll .zip or .dll (default: ntv-libmpv-windows-x86_64.zip from the mpv-windows prerelease)"
         type: string
         default: ""
 
@@ -37,6 +41,7 @@ jobs:
     name: Build Android APKs
     runs-on: ubuntu-24.04
     environment: release
+    if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'android')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +111,7 @@ jobs:
     name: Build iOS packages
     runs-on: macos-15
     environment: release
+    if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'ios')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +154,8 @@ jobs:
   macos:
     name: Build macOS app
     runs-on: macos-15
+    environment: release
+    if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'macos')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -189,6 +197,7 @@ jobs:
   linux:
     name: Build Linux packages
     runs-on: ubuntu-24.04
+    if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'linux')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,6 +238,7 @@ jobs:
     name: Build Windows portable archive and installer
     runs-on: windows-latest
     environment: release
+    if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'windows')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

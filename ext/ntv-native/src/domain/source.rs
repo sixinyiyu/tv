@@ -289,9 +289,9 @@ pub fn is_media_url(url: &str) -> bool {
     VIDEO_EXTENSIONS.binary_search(&ext).is_ok() || PLAYLIST_EXTENSIONS.binary_search(&ext).is_ok()
 }
 
-/// Schemes the player can read directly (`http`, `https`, `smb`; input already lowercased).
+/// Schemes the player can read directly (`http`, `https`; input already lowercased).
 pub(crate) fn is_fetchable(lower: &str) -> bool {
-    ["http://", "https://", "smb://"]
+    ["http://", "https://"]
         .iter()
         .any(|scheme| lower.starts_with(scheme))
 }
@@ -339,7 +339,6 @@ mod tests {
         for ok in [
             "https://v.site49.example/20261006/12413_83b015d8/index.m3u8",
             "HTTP://a.com/x.MP4?sign=1&t=2",
-            "smb://nas/影视/肖申克的救赎.mkv",
             "https://a.com/v/manifest.mpd",
             "https://a.com/1.mov",
             "https://a.com/1.m4v",
@@ -365,7 +364,6 @@ mod tests {
             assert!(is_media_url(ok), "{ok}");
         }
         for bad in [
-            "smb://nas/影视/说明.txt",
             "ftp://a.com/x.mp4",
             "https://example.mov",
             "https://a.com/.mp4",

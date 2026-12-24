@@ -37,7 +37,7 @@ import org.json.JSONObject;
  * {@code libmpv} Rust engine ({@code ext/ntv-player/src/mpv/}) and is driven by {@code ntv.player} over JNI.
  *
  * <ul>
- *   <li><b>Single files / SMB / TransferHub / SimpleCache / Discs (Blu-ray &amp; DVD ISO)</b> stream directly via
+ *   <li><b>Single files / TransferHub / SimpleCache / Discs (Blu-ray &amp; DVD ISO)</b> stream directly via
  *       {@code ntv://} ({@link StreamBridge});
  *   <li><b>HLS &amp; DASH</b> stream via {@link LocalMediaProxy} ({@code 127.0.0.1:0}) preserving ad stripping,
  *       offline {@code SimpleCache} hits, post-redirect URIs, and cross-origin credential stripping;

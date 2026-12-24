@@ -22,8 +22,7 @@ use super::{
     manifest::{serve_dash, serve_hls_playlist},
     relay::serve_http_bytes,
     session::{RouteKind, SessionKind, SessionState},
-    smb_handler::serve_smb,
-    upstream::{HttpUpstream, SmbOpener},
+    upstream::HttpUpstream,
 };
 
 /// Default transient-error retry backoffs before response headers are sent (matches `LocalMediaProxy`).
@@ -50,7 +49,6 @@ impl Default for ServerConfig {
 pub(crate) struct ServerCore {
     pub(crate) sessions: RwLock<HashMap<String, Arc<SessionState>>>,
     pub(crate) http: Arc<dyn HttpUpstream>,
-    pub(crate) smb: Arc<dyn SmbOpener>,
     pub(crate) config: ServerConfig,
 }
 
@@ -73,7 +71,6 @@ impl RunningServer {
     /// Binds `127.0.0.1:0` and spawns the connection accept loop on the current Tokio runtime.
     pub(crate) async fn start(
         http: Arc<dyn HttpUpstream>,
-        smb: Arc<dyn SmbOpener>,
         config: ServerConfig,
     ) -> Result<Self, GatewayError> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
@@ -86,7 +83,6 @@ impl RunningServer {
         let core = Arc::new(ServerCore {
             sessions: RwLock::new(HashMap::new()),
             http,
-            smb,
             config,
         });
         let (shutdown, mut shutdown_rx) = watch::channel(false);
@@ -315,14 +311,6 @@ async fn dispatch_request<W: AsyncWrite + Unpin>(
                 return false;
             }
             serve_dash(&session, req, &base, is_head, ctx).await
-        }
-        SessionKind::Smb => {
-            if route != "smb" {
-                let _ = write_all_flush(ctx.writer, &build_status_response(404, "Not Found", &[]))
-                    .await;
-                return false;
-            }
-            serve_smb(&session, req.range.as_deref(), is_head, req.keep_alive, ctx).await
         }
         SessionKind::Http => {
             if route != "f" {

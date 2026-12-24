@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 # Exactly the same version as the stable nsh CLI (the CLI, the host and the crates must come from one source); change it together when upgrading the CLI
-nsh-core = "=0.10.0"
+nsh-core = "=0.11.0"
 serde_json = "1.0.154"
 roxmltree = "0.21.2"
 serde = { version = "1", features = ["derive"] }
@@ -21,7 +21,7 @@ hmac = "0.13.0"
 hex = "0.4.3"
 log = "0.4.35"
 # The same crate and version as the QuickJS nsh uses to run TSX (changed together with nsh): the app carries only one engine
-rquickjs = { version = "=0.15.0", package = "quickjs-jit", default-features = false, features = ["std", "futures", "allocator", "disable-assertions"] }
+rquickjs = { version = "=0.15.3", package = "quickjs-jit", default-features = false, features = ["std", "futures", "allocator", "disable-assertions"] }
 encoding_rs = "0.8"
 futures = { version = "0.3", default-features = false, features = ["std", "executor"] }
 futures-timer = "3"
@@ -38,8 +38,6 @@ pkcs1 = { version = "0.8", features = ["alloc"] }
 ego-tree = "0.11"
 ureq = { version = "3.5", optional = true }
 qrcode = { version = "0.15.0", default-features = false }
-# The SMB client (the plugin's smb.list): it shares its connection pool with ntv-player
-ntv-smb = { path = "../ntv-smb" }
 # The crates' texts in the language the app shows (Texts.setLanguage sets it for every crate)
 ntv-i18n = { path = "../ntv-i18n" }
 scraper = { version = "0.29", default-features = false }

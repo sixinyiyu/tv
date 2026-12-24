@@ -5,7 +5,7 @@
 //!   in `storage`; runtime initialization is amortized via per-thread `RUNTIME_POOL`).
 //! - Budgets: [`MEMORY_LIMIT`] per call, [`memory::TOTAL`] across all concurrent calls, [`STACK_LIMIT`]
 //!   of stack, and [`MAX_INTERRUPTS`] interrupt ticks so infinite loops terminate without counting I/O wait.
-//! - Host globals (`http`, `util`, `crypto`, `html`, `storage`, `cache`, `smb`, `media`, `i18n`,
+//! - Host globals (`http`, `util`, `crypto`, `html`, `storage`, `cache`, `media`, `i18n`,
 //!   `console`, `config`) live in [`host`]; network access is restricted to declared hosts.
 //!   Arguments and return values cross JS/Rust through QuickJS's native C `JSON.parse` / `JSON.stringify`.
 
@@ -43,11 +43,9 @@ pub use bytecode::manifest;
 #[cfg(any(test, feature = "cli"))]
 pub use host::DelayTimer;
 pub use host::{
-    CALL_DEADLINE, FetchFuture, Fetcher, HttpCache, Memo, NetworkShares, PluginStorage, Sandbox,
-    Services, SleepFuture, Stop, Timer, allowed_url,
+    CALL_DEADLINE, FetchFuture, Fetcher, HttpCache, Memo, PluginStorage, Sandbox, Services,
+    SleepFuture, Stop, Timer, allowed_url,
 };
-#[cfg(test)]
-pub use host::{Shares, smb::ShareFuture};
 
 /// Minimal busy-polling executor for unit tests using synchronous fakes.
 #[cfg(test)]

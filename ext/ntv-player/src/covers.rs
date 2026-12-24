@@ -85,7 +85,7 @@ pub struct CoverSaveResult {
 pub struct CoverRequest {
     /// Sanitized cover storage key (`[a-zA-Z0-9_-]{1,128}`).
     pub key: String,
-    /// Remote media or sidecar image URL (`http://`, `https://`, or `smb://`).
+    /// Remote media or sidecar image URL (`http://` or `https://`).
     pub url: String,
     /// Optional request headers (`Authorization`, `Cookie`, `User-Agent`, `Referer`, etc.).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -207,7 +207,7 @@ impl Covers {
         run_blocking(move || store.resolve()?.remove_custom(&key)).await
     }
 
-    /// Layer 1: fetches a remote sidecar cover image (`http(s)://` or `smb://`), downscales to
+    /// Layer 1: fetches a remote sidecar cover image (`http(s)://`), downscales to
     /// `<= 640px` JPEG q82 on Android, and stores it in the 128 MiB LRU auto cache.
     pub async fn fetch_image(req: CoverRequest) -> Result<CoverFetchResult, String> {
         sanitize_key(&req.key)?;
@@ -370,7 +370,7 @@ pub(crate) fn sanitize_key(raw: &str) -> Result<&str, String> {
     Ok(raw)
 }
 
-/// Validates that a remote cover/media URL uses `http://`, `https://`, or `smb://` with a non-empty host.
+/// Validates that a remote cover/media URL uses `http://` or `https://` with a non-empty host.
 pub(crate) fn validate_remote_url(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
@@ -378,7 +378,7 @@ pub(crate) fn validate_remote_url(raw: &str) -> Result<String, String> {
     }
     let parsed = url::Url::parse(trimmed).map_err(|_| "Invalid cover URL".to_owned())?;
     let scheme = parsed.scheme();
-    if !matches!(scheme, "http" | "https" | "smb") {
+    if !matches!(scheme, "http" | "https") {
         return Err(format!("Unsupported cover URL scheme: {scheme}"));
     }
     if parsed.host_str().is_none_or(str::is_empty) {
@@ -1138,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn validate_remote_url_allows_http_https_smb_and_blocks_local_schemes() {
+    fn validate_remote_url_allows_http_https_and_blocks_local_schemes() {
         assert_eq!(
             validate_remote_url(" https://cdn.example/poster.jpg ").unwrap(),
             "https://cdn.example/poster.jpg"
@@ -1146,10 +1146,6 @@ mod tests {
         assert_eq!(
             validate_remote_url("http://192.168.1.5:8080/a.mkv").unwrap(),
             "http://192.168.1.5:8080/a.mkv"
-        );
-        assert_eq!(
-            validate_remote_url("smb://nas/movies/cover.jpg").unwrap(),
-            "smb://nas/movies/cover.jpg"
         );
         for bad in [
             "",

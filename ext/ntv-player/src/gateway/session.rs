@@ -1,4 +1,4 @@
-//! Per-playback gateway session state, allowlists, cancellation, and lazy SMB file handle.
+//! Per-playback gateway session state, allowlists, and cancellation.
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -8,16 +8,11 @@ use std::{
     },
 };
 
-use ntv_smb::{Credentials, SmbAddress};
-use tokio::sync::{Mutex as AsyncMutex, watch};
+use tokio::sync::watch;
 
 use crate::PlayMedia;
 
-use super::{
-    error::UpstreamError,
-    prefetch::SegmentPrefetcher,
-    upstream::{PositionalFile, SmbOpener},
-};
+use super::{error::UpstreamError, prefetch::SegmentPrefetcher};
 
 /// Upper bound on allowlisted HLS targets / DASH hosts / manifest URLs per session.
 pub(crate) const MAX_ALLOWED: usize = 50_000;
@@ -40,66 +35,8 @@ pub enum SessionKind {
     Hls,
     /// DASH (`.mpd`) manifest `<BaseURL>` rewriting, redirect propagation, and segment proxying.
     Dash,
-    /// SMB2/3 file served over loopback HTTP with RFC 9110 Range support.
-    Smb,
     /// Progressive HTTP(S) file relayed with episode headers and optional response header overrides.
     Http,
-}
-
-/// Optional SMB target parsed and validated offline when opening an SMB session.
-pub(crate) struct SmbTarget {
-    pub(crate) address: SmbAddress,
-    pub(crate) credentials: Credentials,
-    pub(crate) fallback_mime: &'static str,
-    file: AsyncMutex<Option<Arc<dyn PositionalFile>>>,
-}
-
-impl SmbTarget {
-    pub(crate) fn new(
-        address: SmbAddress,
-        credentials: Credentials,
-        fallback_mime: &'static str,
-    ) -> Self {
-        Self {
-            address,
-            credentials,
-            fallback_mime,
-            file: AsyncMutex::new(None),
-        }
-    }
-
-    /// Returns the lazily opened [`PositionalFile`], opening it single-flight via `spawn_blocking`.
-    pub(crate) async fn get_or_open(
-        &self,
-        opener: &Arc<dyn SmbOpener>,
-    ) -> Result<Arc<dyn PositionalFile>, UpstreamError> {
-        let mut guard = self.file.lock().await;
-        if let Some(existing) = guard.as_ref() {
-            return Ok(Arc::clone(existing));
-        }
-        let opener = Arc::clone(opener);
-        let address = self.address.clone();
-        let credentials = self.credentials.clone();
-        let opened = tokio::task::spawn_blocking(move || opener.open(&address, &credentials))
-            .await
-            .map_err(|e| UpstreamError::Network(format!("SMB open task failed: {e}")))?
-            .map_err(UpstreamError::Smb)?;
-        *guard = Some(Arc::clone(&opened));
-        Ok(opened)
-    }
-
-    /// Drops any cached handle (e.g. before a retryable reconnect or on session close).
-    pub(crate) async fn clear(&self) {
-        let mut guard = self.file.lock().await;
-        *guard = None;
-    }
-
-    /// Best-effort synchronous drop of a cached handle on session teardown.
-    pub(crate) fn clear_now(&self) {
-        if let Ok(mut guard) = self.file.try_lock() {
-            *guard = None;
-        }
-    }
 }
 
 /// Shared runtime state of one active loopback gateway session.
@@ -118,8 +55,6 @@ pub(crate) struct SessionState {
     pub(crate) cached_playlists: RwLock<HashMap<String, Vec<u8>>>,
     /// Optional VOD HLS segment prefetcher (present for non-live HLS sessions only).
     pub(crate) prefetcher: Option<Arc<SegmentPrefetcher>>,
-    /// Validated SMB target and lazily opened handle (present for [`SessionKind::Smb`] only).
-    pub(crate) smb: Option<SmbTarget>,
     /// Cancellation broadcast (`false` -> `true` on close).
     cancel_tx: watch::Sender<bool>,
     closed: AtomicBool,
@@ -128,12 +63,7 @@ pub(crate) struct SessionState {
 }
 
 impl SessionState {
-    pub(crate) fn new(
-        id: String,
-        kind: SessionKind,
-        media: PlayMedia,
-        smb: Option<SmbTarget>,
-    ) -> Arc<Self> {
+    pub(crate) fn new(id: String, kind: SessionKind, media: PlayMedia) -> Arc<Self> {
         let headers = Arc::new(media.headers.clone());
         let prefetcher = if kind == SessionKind::Hls && !media.is_live() {
             Some(SegmentPrefetcher::new())
@@ -151,7 +81,6 @@ impl SessionState {
             dash_manifest_urls: RwLock::new(HashSet::new()),
             cached_playlists: RwLock::new(HashMap::new()),
             prefetcher,
-            smb,
             cancel_tx,
             closed: AtomicBool::new(false),
             last_error: Mutex::new(None),
@@ -176,9 +105,6 @@ impl SessionState {
         }
         if let Ok(mut playlists) = self.cached_playlists.write() {
             playlists.clear();
-        }
-        if let Some(smb) = &self.smb {
-            smb.clear_now();
         }
     }
 

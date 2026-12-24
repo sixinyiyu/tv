@@ -2,16 +2,14 @@
 //!
 //! Error JSON emitted by [`UpstreamError::to_error_json`] matches the exact schema consumed by
 //! [`crate::mpv::errors::build_error_payload`] and `lib/playback-error.ts` (`code`, `message`,
-//! plus optional HTTP `status` or localized `reason` for SMB errors).
+//! plus optional HTTP `status`).
 
 use std::fmt;
-
-use ntv_smb::SmbError;
 
 /// Errors returned synchronously when opening a gateway session or starting the loopback server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GatewayError {
-    /// The episode URL, stream kind, or SMB credentials are invalid.
+    /// The episode URL or stream kind is invalid.
     InvalidMedia(String),
     /// Binding the `127.0.0.1:0` loopback listener failed.
     BindFailed(String),
@@ -34,7 +32,7 @@ impl fmt::Display for GatewayError {
 
 impl std::error::Error for GatewayError {}
 
-/// Errors produced while fetching upstream HTTP(S) manifests/segments or reading SMB files.
+/// Errors produced while fetching upstream HTTP(S) manifests/segments.
 #[derive(Debug)]
 pub(crate) enum UpstreamError {
     /// Upstream returned a non-2xx HTTP status (excluding `416`, which maps to [`Self::RangeNotSatisfiable`]).
@@ -47,8 +45,6 @@ pub(crate) enum UpstreamError {
     Network(String),
     /// Playlist or manifest exceeded the memory safety limit.
     ManifestTooLarge(usize),
-    /// Opening or reading an SMB2/3 file failed.
-    Smb(SmbError),
     /// The request was aborted because the session closed or the client disconnected.
     Cancelled,
 }
@@ -57,24 +53,13 @@ impl UpstreamError {
     /// Returns whether this error is safe to retry before response headers are sent.
     ///
     /// Matches Android `LocalMediaProxy.isTransientUpstreamError`: 5xx HTTP responses, timeouts,
-    /// connection resets/network errors, and retryable SMB disconnects retry; 4xx (including 404
-    /// and 416), oversized manifests, non-retryable SMB errors, and cancellations fail fast.
+    /// and connection resets/network errors retry; 4xx (including 404 and 416), oversized
+    /// manifests, and cancellations fail fast.
     pub(crate) fn is_transient(&self) -> bool {
         match self {
             Self::HttpStatus(code) => (500..=599).contains(code),
             Self::Timeout(_) | Self::Network(_) => true,
-            Self::Smb(err) => err.retryable(),
             Self::RangeNotSatisfiable { .. } | Self::ManifestTooLarge(_) | Self::Cancelled => false,
-        }
-    }
-
-    /// HTTP status line returned to the loopback client when this error occurs before headers are sent.
-    pub(crate) fn loopback_http_status(&self) -> (u16, &'static str) {
-        match self {
-            Self::Smb(SmbError::NotFound) => (404, "Not Found"),
-            Self::Smb(SmbError::Login | SmbError::Denied) => (403, "Forbidden"),
-            Self::Smb(SmbError::Address(_) | SmbError::WrongKind(_)) => (400, "Bad Request"),
-            _ => (502, "Bad Gateway"),
         }
     }
 
@@ -106,14 +91,6 @@ impl UpstreamError {
                 "code": "ERROR_CODE_PARSING_MANIFEST_MALFORMED",
                 "message": format!("manifest exceeded {limit} bytes"),
             }),
-            Self::Smb(err) => {
-                let reason = err.to_string();
-                serde_json::json!({
-                    "code": "ERROR_CODE_IO_UNSPECIFIED",
-                    "reason": reason,
-                    "message": reason,
-                })
-            }
         };
         Some(value.to_string())
     }
@@ -130,7 +107,6 @@ impl fmt::Display for UpstreamError {
             Self::Timeout(msg) => write!(f, "upstream timeout: {msg}"),
             Self::Network(msg) => write!(f, "upstream network error: {msg}"),
             Self::ManifestTooLarge(limit) => write!(f, "manifest exceeded {limit} bytes"),
-            Self::Smb(err) => write!(f, "SMB error: {err}"),
             Self::Cancelled => write!(f, "cancelled"),
         }
     }

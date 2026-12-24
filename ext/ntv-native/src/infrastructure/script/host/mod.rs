@@ -1,5 +1,5 @@
 //! Host capabilities installed into each plugin QuickJS context:
-//! `http`, `i18n`, `crypto`, `html`, `util`, `storage`, `cache`, `smb`, `media`, `console`, `config`.
+//! `http`, `i18n`, `crypto`, `html`, `util`, `storage`, `cache`, `media`, `console`, `config`.
 
 pub mod console;
 mod crypto;
@@ -9,7 +9,6 @@ mod http_cache;
 mod language;
 mod media;
 pub mod memo;
-pub mod smb;
 pub mod storage;
 mod ttl_cache;
 pub mod util;
@@ -32,7 +31,6 @@ use serde_json::Value;
 pub use http::{FetchFuture, Fetcher, allowed_url};
 pub use http_cache::HttpCache;
 pub use memo::Memo;
-pub use smb::{NetworkShares, Shares};
 pub use storage::PluginStorage;
 
 use super::cancel::CancelToken;
@@ -63,7 +61,6 @@ impl Timer for DelayTimer {
 #[derive(Clone)]
 pub struct Services {
     pub fetcher: Rc<dyn Fetcher>,
-    pub shares: Rc<dyn Shares>,
     pub storage: PluginStorage,
     pub memo: Memo,
     pub http_cache: HttpCache,
@@ -77,7 +74,6 @@ impl Services {
     pub fn with_fetcher(fetcher: Rc<dyn Fetcher>) -> Self {
         Self {
             fetcher,
-            shares: Rc::new(NetworkShares),
             storage: PluginStorage::memory(),
             memo: Memo::new(),
             http_cache: HttpCache::new(),
@@ -230,7 +226,6 @@ pub(super) fn install<'js>(
     util::install(ctx)?;
     storage::install(ctx)?;
     memo::install(ctx)?;
-    smb::install(ctx)?;
     media::install(ctx)?;
     console::install(ctx)
 }

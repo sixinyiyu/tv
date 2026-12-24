@@ -44,7 +44,7 @@ import org.json.JSONObject;
  *       {@code Content-Range} complete length, {@code 416 Range Not Satisfiable}, container MIME &amp; DLNA headers (including
  *       {@code Content-Disposition} filename inspection and {@code CaptionInfo.sec}), HTTP/1.1 keep-alive, {@code TCP_NODELAY},
  *       256 KiB socket send buffers and 128 KiB relay buffers;
- *   <li>{@code GET|HEAD /session/sub/{index}.srt}: fetches the indexed external subtitle via {@link Smb#or} honoring
+ *   <li>{@code GET|HEAD /session/sub/{index}.srt}: fetches the indexed external subtitle via {@link Http#http} honoring
  *       {@code isolateHeaders}/{@code headers}, normalizes encoding/format to UTF-8 {@code .srt} via Rust JNI
  *       ({@link #nativePrepareSubtitle}), caches the converted bytes per session (16 MiB cap so expiring cloud-drive links never break
  *       long casts), and serves with {@code GET}/{@code HEAD}/{@code Range} and {@code transferMode.dlna.org: Background};
@@ -98,7 +98,7 @@ public final class CastProxy {
 
         @Override
         public DataSource openSubtitle(Map<String, String> headers) {
-            return Smb.or(headers, Http.http(headers)).createDataSource();
+            return Http.http(headers).createDataSource();
         }
 
         @Override

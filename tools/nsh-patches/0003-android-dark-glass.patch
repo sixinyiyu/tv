@@ -1,6 +1,6 @@
 android: Make Liquid Glass luminance-adaptive on dark backdrops with specular bevel rim
 
-Upstream nsh 0.10.0's Glass.java calibrates its AGSL material against bright
+Upstream nsh 0.11.0's Glass.java calibrates its AGSL material against bright
 light-mode surfaces: `regular` mixes 52.5% near-white (`0.977`) with a 10 pt
 blur regardless of backdrop brightness, turning dark `#0e0f13` media screens
 into flat foggy `#898A8C` gray; `clear` lifts dark surfaces by `+0.103` with a

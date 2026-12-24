@@ -37,11 +37,10 @@ import org.json.JSONObject;
  *
  * <ul>
  *   <li><b>Layer 1 ({@link #fetchImage})</b>: fetches sidecar cover images over {@code http(s)://}
- *       (OkHttp with cross-origin credential stripping) or {@code smb://} ({@link SmbDataSource}),
- *       downscales via {@link BitmapFactory} {@code inSampleSize} to {@code <= 640px} JPEG q82, and
+ *       (OkHttp with cross-origin credential stripping), downscales via {@link BitmapFactory} {@code inSampleSize} to {@code <= 640px} JPEG q82, and
  *       writes atomically into {@code <cacheDir>/ntv-covers/<key>.jpg}.
  *   <li><b>Layers 2 &amp; 3 ({@link #extractVideo})</b>: wraps {@link Http#cachedReadOnly} +
- *       {@link SmbDataSource} + {@link DiscDataSource} in {@link DataSourceMediaDataSource} and
+ *       {@link DiscDataSource} in {@link DataSourceMediaDataSource} and
  *       feeds {@link MediaMetadataRetriever}: prefers instant {@code getEmbeddedPicture()} (Layer 2),
  *       otherwise extracts a scaled keyframe at 12% of duration (Layer 3), returning {@code durationMs}.
  *   <li><b>Layer 4a ({@link #saveCustom})</b> &amp; <b>Layer 4b ({@link #finalizeCapturedCover})</b>:
@@ -105,7 +104,7 @@ public final class CoverExtractor {
         if (cleanUrl == null) return fetchError("Unsupported cover URL");
 
         Map<String, String> headers = parseHeadersJson(headersJson);
-        DataSource source = Smb.or(headers, Http.http(headers)).createDataSource();
+        DataSource source = Http.http(headers).createDataSource();
         try {
             source.open(new DataSpec(Uri.parse(cleanUrl)));
             byte[] raw = Http.readAll(source, null, 0, MAX_IMAGE_INPUT_BYTES);
@@ -281,7 +280,7 @@ public final class CoverExtractor {
         return raw;
     }
 
-    /** Validates that {@code raw} is a non-empty {@code http://}, {@code https://}, or {@code smb://} URL with host. */
+    /** Validates that {@code raw} is a non-empty {@code http://} or {@code https://} URL with host. */
     static String validateRemoteUrl(String raw) {
         if (raw == null) return null;
         String trimmed = raw.trim();
@@ -291,7 +290,7 @@ public final class CoverExtractor {
             if (c < 0x20 || c == 0x7f) return null;
         }
         String lower = trimmed.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("http://") && !lower.startsWith("https://") && !lower.startsWith("smb://")) {
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
             return null;
         }
         Uri parsed = Uri.parse(trimmed);
@@ -547,8 +546,8 @@ public final class CoverExtractor {
 
     /**
      * Random-access {@link MediaDataSource} backed by Media3 {@link DataSource} (covering
-     * {@code SimpleCache}, OkHttp with cross-origin credential stripping, {@link SmbDataSource},
-     * and {@link DiscDataSource}) using byte-range reads only.
+     * {@code SimpleCache}, OkHttp with cross-origin credential stripping, and {@link DiscDataSource})
+     * using byte-range reads only.
      */
     static final class DataSourceMediaDataSource extends MediaDataSource {
         private final DataSource source;

@@ -1,18 +1,14 @@
-//! Upstream HTTP(S) and SMB2/3 transport ports and production adapters.
+//! Upstream HTTP(S) transport ports and production adapters.
 //!
 //! - [`ReqwestUpstream`] wraps a shared `reqwest::Client` (using `rustls` with `ring` and platform
 //!   root verification via `rustls-platform-verifier`), disables automatic `Referer` rewriting on
 //!   redirects so episode `Referer` headers survive redirect hops, relies on `reqwest`'s built-in
 //!   cross-origin credential stripping (`Authorization`, `Cookie`, `Proxy-Authorization`), and
 //!   enforces 15-second connect and read timeouts.
-//! - [`NtvSmbOpener`] wraps `ntv_smb::SmbFile` (sharing the process-wide SMB2/3 connection pool),
-//!   executing its blocking `smol` calls inside `tokio::task::spawn_blocking` so Tokio worker
-//!   threads are never blocked.
 
-use std::{collections::BTreeMap, future::Future, io::Read, pin::Pin, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, future::Future, io::Read, pin::Pin, time::Duration};
 
 use flate2::read::GzDecoder;
-use ntv_smb::{Credentials, SmbAddress, SmbError, SmbFile};
 use reqwest::header::{
     ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, CONTENT_TYPE, HeaderMap, HeaderName,
     HeaderValue, RANGE, USER_AGENT,
@@ -435,45 +431,4 @@ fn classify_reqwest_error(err: reqwest::Error) -> UpstreamError {
         return UpstreamError::Timeout(err.to_string());
     }
     UpstreamError::Network(err.to_string())
-}
-
-/// Thread-safe positional SMB file abstraction (backed by [`ntv_smb::SmbFile`] in production).
-pub(crate) trait PositionalFile: Send + Sync + 'static {
-    fn len(&self) -> u64;
-    fn read_at(&self, buf: &mut [u8], position: u64) -> Result<usize, SmbError>;
-}
-
-/// Port for opening SMB files by address and credentials.
-pub(crate) trait SmbOpener: Send + Sync + 'static {
-    fn open(
-        &self,
-        address: &SmbAddress,
-        credentials: &Credentials,
-    ) -> Result<Arc<dyn PositionalFile>, SmbError>;
-}
-
-struct NtvSmbFile(SmbFile);
-
-impl PositionalFile for NtvSmbFile {
-    fn len(&self) -> u64 {
-        self.0.len()
-    }
-
-    fn read_at(&self, buf: &mut [u8], position: u64) -> Result<usize, SmbError> {
-        self.0.read_at(buf, position)
-    }
-}
-
-/// Production SMB opener delegating to `ntv-smb`'s shared process-wide connection pool.
-pub(crate) struct NtvSmbOpener;
-
-impl SmbOpener for NtvSmbOpener {
-    fn open(
-        &self,
-        address: &SmbAddress,
-        credentials: &Credentials,
-    ) -> Result<Arc<dyn PositionalFile>, SmbError> {
-        let file = SmbFile::open(address, credentials)?;
-        Ok(Arc::new(NtvSmbFile(file)))
-    }
 }

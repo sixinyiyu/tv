@@ -39,8 +39,8 @@ import org.json.JSONObject;
  * Custom {@code ntv://} stream bridge called from Rust {@code mpv/stream.rs} ({@code mpv_stream_cb_add_ro}).
  *
  * <p>Wraps Media3's {@link DataSource} plumbing ({@link Http#cachedReadOnly} -> {@link TransferDataSource} /
- * {@link SmbDataSource} / OkHttp + {@link DiscDataSource}) so single files, multi-connection cloud-drive transfers,
- * live URL renewals, SMB2/3 shares, offline {@code SimpleCache} downloads, and Blu-ray / DVD ISO discs stream
+ * OkHttp + {@link DiscDataSource}) so single files, multi-connection cloud-drive transfers,
+ * live URL renewals, offline {@code SimpleCache} downloads, and Blu-ray / DVD ISO discs stream
  * directly into {@code libmpv} without loopback HTTP overhead.
  *
  * <p>Also fetches external subtitles with strict header isolation when requested, and asynchronously computes
@@ -49,7 +49,7 @@ import org.json.JSONObject;
  */
 final class StreamBridge {
     private static final String TAG = "ntv.stream";
-    /** Small forward skips up to 64 KiB drain from the open connection instead of tearing down and reopening HTTP/SMB. */
+    /** Small forward skips up to 64 KiB drain from the open connection instead of tearing down and reopening HTTP. */
     private static final long DRAIN_SEEK_LIMIT = 64 * 1024;
     private static final int SCRATCH_SIZE = 64 * 1024;
     /** OpenSubtitles hash chunk size (64 KiB) and minimum eligible file length (128 KiB). */
@@ -183,7 +183,7 @@ final class StreamBridge {
         if (offset == stream.position) return offset;
         stream.activeThread = Thread.currentThread();
         try {
-            // Drain small forward jumps directly from the active connection to avoid reopening HTTP/SMB on probes.
+            // Drain small forward jumps directly from the active connection to avoid reopening HTTP on probes.
             long delta = offset - stream.position;
             if (delta > 0 && delta <= DRAIN_SEEK_LIMIT) {
                 long left = delta;
@@ -255,7 +255,7 @@ final class StreamBridge {
     }
 
     /**
-     * Fetches an external subtitle over HTTP/HTTPS or SMB2/3, capped at {@code maxBytes}, returning a packed
+     * Fetches an external subtitle over HTTP/HTTPS, capped at {@code maxBytes}, returning a packed
      * binary envelope {@code [u32 BE contentTypeLen][contentType UTF-8][raw bytes]} or null on failure.
      *
      * <p>When {@code isolateHeaders} is true or {@code headersJson} contains subtitle-specific headers, the video's
@@ -271,7 +271,7 @@ final class StreamBridge {
             StreamEntry entry = ENTRIES.get(streamId);
             headers = entry != null ? entry.media.headers : Collections.emptyMap();
         }
-        DataSource source = Smb.or(headers, Http.http(headers)).createDataSource();
+        DataSource source = Http.http(headers).createDataSource();
         try {
             source.open(new DataSpec(Uri.parse(url)));
             String contentType = firstHeader(source.getResponseHeaders(), "content-type");
@@ -299,8 +299,7 @@ final class StreamBridge {
         if (isRangeForbidden(headers)) return;
         if (!entry.hashStarted.compareAndSet(false, true)) return;
 
-        boolean knownSeekable = Smb.isSmb(entry.media.url)
-                || isLoopbackUrl(entry.media.url)
+        boolean knownSeekable = isLoopbackUrl(entry.media.url)
                 || headers == null
                 || headers.isEmpty()
                 || hasByteRangeHeader(headers);
@@ -458,19 +457,13 @@ final class StreamBridge {
         return null;
     }
 
-    /** Classifies any I/O, HTTP, SMB, or disc exception into JSON matching {@code lib/playback-error.ts}. */
+    /** Classifies any I/O, HTTP, or disc exception into JSON matching {@code lib/playback-error.ts}. */
     static String classifyError(Throwable error) {
         JSONObject data = new JSONObject();
         String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
         Http.put(data, "message", message);
 
-        String smbReason = Smb.reasonOf(error);
         String discReason = DiscException.reasonOf(error);
-        if (smbReason != null) {
-            Http.put(data, "code", "ERROR_CODE_IO_UNSPECIFIED");
-            Http.put(data, "reason", smbReason);
-            return data.toString();
-        }
         if (discReason != null) {
             Http.put(data, "code", "ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED");
             Http.put(data, "reason", discReason);

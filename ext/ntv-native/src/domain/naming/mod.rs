@@ -1,4 +1,4 @@
-//! Title recognition: recognizing videos from file and folder names (shared by storage-like playback sources — cloud drives, WebDAV, SMB — when finding videos, scanning the library and loading details).
+//! Title recognition: recognizing videos from file and folder names (shared by storage-like playback sources — cloud drives, WebDAV — when finding videos, scanning the library and loading details).
 //!
 //! - [`parse_name`]: one name → title, aliases, year, season and episode, part, version ("4K 杜比视界") and whether it is an extra;
 //! - [`classify`]: one directory level → the recognized videos (several versions of a movie, a series' episodes, season folders, Blu-ray discs) and the subdirectories to descend into,

@@ -1,6 +1,5 @@
 //! Shared loopback HTTP/1.1 test harness and deterministic mock upstreams for `gateway`.
 
-mod dash_smb;
 mod hls;
 mod http_e2e;
 mod prefetch;
@@ -18,7 +17,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ntv_smb::{Credentials, SmbAddress, SmbError};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
@@ -30,10 +28,7 @@ use crate::{
         error::UpstreamError,
         range::ByteRange,
         server::ServerConfig,
-        upstream::{
-            HttpUpstream, MockBodyStream, PositionalFile, SmbOpener, UpstreamBody, UpstreamFuture,
-            UpstreamResponse,
-        },
+        upstream::{HttpUpstream, MockBodyStream, UpstreamBody, UpstreamFuture, UpstreamResponse},
     },
     media::{PlayMedia, StreamHint},
 };
@@ -469,95 +464,4 @@ pub(super) fn chunked_error_body(prefix: Vec<u8>, err: UpstreamError) -> Upstrea
         prefix: Some(prefix),
         err: Some(err),
     }))
-}
-
-// ---------------------------------------------------------------- Mock SMB opener
-
-pub(super) struct MockSmbFile {
-    data: Arc<Vec<u8>>,
-    pub(super) live_handles: Arc<AtomicUsize>,
-}
-
-impl MockSmbFile {
-    pub(super) fn new(data: Vec<u8>) -> Self {
-        Self {
-            data: Arc::new(data),
-            live_handles: Arc::new(AtomicUsize::new(0)),
-        }
-    }
-
-    pub(super) fn clone_handle(&self) -> Arc<dyn PositionalFile> {
-        self.live_handles.fetch_add(1, Ordering::SeqCst);
-        Arc::new(MockSmbHandle {
-            data: Arc::clone(&self.data),
-            live_handles: Arc::clone(&self.live_handles),
-        })
-    }
-}
-
-struct MockSmbHandle {
-    data: Arc<Vec<u8>>,
-    live_handles: Arc<AtomicUsize>,
-}
-
-impl Drop for MockSmbHandle {
-    fn drop(&mut self) {
-        self.live_handles.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-impl PositionalFile for MockSmbHandle {
-    fn len(&self) -> u64 {
-        self.data.len() as u64
-    }
-
-    fn read_at(&self, buf: &mut [u8], position: u64) -> Result<usize, SmbError> {
-        let pos = position as usize;
-        if pos >= self.data.len() || buf.is_empty() {
-            return Ok(0);
-        }
-        let n = buf.len().min(self.data.len() - pos);
-        buf[..n].copy_from_slice(&self.data[pos..pos + n]);
-        Ok(n)
-    }
-}
-
-type SmbHandler =
-    Arc<dyn Fn(&Credentials) -> Result<Arc<dyn PositionalFile>, SmbError> + Send + Sync>;
-
-pub(super) struct MockSmbOpener {
-    handlers: Mutex<HashMap<String, SmbHandler>>,
-}
-
-impl MockSmbOpener {
-    pub(super) fn new() -> Self {
-        Self {
-            handlers: Mutex::new(HashMap::new()),
-        }
-    }
-
-    pub(super) fn put_handler<F>(&self, key: &str, handler: F)
-    where
-        F: Fn(&Credentials) -> Result<Arc<dyn PositionalFile>, SmbError> + Send + Sync + 'static,
-    {
-        self.handlers
-            .lock()
-            .unwrap()
-            .insert(key.to_owned(), Arc::new(handler));
-    }
-}
-
-impl SmbOpener for MockSmbOpener {
-    fn open(
-        &self,
-        address: &SmbAddress,
-        credentials: &Credentials,
-    ) -> Result<Arc<dyn PositionalFile>, SmbError> {
-        let key = format!("{}/{}/{}", address.host(), address.share(), address.path());
-        let handler = self.handlers.lock().unwrap().get(&key).cloned();
-        match handler {
-            Some(h) => h(credentials),
-            None => Err(SmbError::NotFound),
-        }
-    }
 }

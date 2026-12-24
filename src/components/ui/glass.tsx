@@ -1,5 +1,5 @@
 // The glass material: floating controls (the bottom navigation bar, back/action glass buttons, tablet search capsule)
-// use NSH 0.10.0's native `glassEffect` (`"clear"` / `"regular"` + optional `"interactive"` press reaction) rendered
+// use NSH 0.11.0's native `glassEffect` (`"clear"` / `"regular"` + optional `"interactive"` press reaction) rendered
 // on the RenderThread (AGSL RuntimeShader on Android 13+, native Liquid Glass on iOS/macOS 26+), paired with
 // `backdropFilter` blur + translucent `bg-glass` as automatic fallback on Android <= 12, desktop, or `"none"` themes.
 //

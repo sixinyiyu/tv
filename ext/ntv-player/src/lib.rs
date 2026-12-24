@@ -23,9 +23,6 @@ mod media;
     allow(dead_code)
 )]
 mod mpv;
-/// Reads files in an SMB share: over JNI to Java's `SmbDataSource` on Android (playback, downloads and the casting relay).
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-mod smb;
 mod texts;
 mod update;
 

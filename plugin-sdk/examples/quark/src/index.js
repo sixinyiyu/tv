@@ -24,7 +24,7 @@
 // - the login state: the Cookie in @setting, signed in by QR code (@login qrcode COOKIE, login.start / login.poll) or pasted by hand; one account per plugin; when the API reissues
 //   __puus in a response it is updated and stored (a changed Cookie starting over);
 // - API requests retry with a backoff on network errors, 429 and 5xx; a direct link stating an expiry (Expires) has the host renew it beforehand;
-// - recognizing films is left to the host (media.parseName / media.classify, sharing rules with the WebDAV and SMB examples): a mixed Chinese and English name splits into a title and an alias,
+// - recognizing films is left to the host (media.parseName / media.classify, sharing rules with the WebDAV example): a mixed Chinese and English name splits into a title and an alias,
 //   a file name yielding no title ("2026.2160p.WEB-DL.mkv") uses the folder's, a film's several versions become one line each (4K HDR, 4K, 1080P),
 //   season folders are seasons and a folder holding BDMV is a Blu-ray; the film id records the directory and its identity there, classified once more to find it back on a detail;
 // - searching uses Quark's own full-drive search (/file/search, paged by _page, looking at the first few hundred), whatever level a file sits on; folders whose names match are listed and classified and scattered videos are classified by their folder;

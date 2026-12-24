@@ -180,9 +180,9 @@ public final class DiscDataSourceTest {
         byte[] iso = DiscTest.syntheticIso9660DvdIso(files, 2, false, false);
 
         MemoryDataSourceFactory mem = new MemoryDataSourceFactory(iso);
-        DiscDataSource.Factory factory = new DiscDataSource.Factory(mem, "smb://nas/share/movie.iso", "movie.iso");
+        DiscDataSource.Factory factory = new DiscDataSource.Factory(mem, "https://nas.example/share/movie.iso", "movie.iso");
         DataSource ds = factory.createDataSource();
-        Uri uri = new Uri("smb://nas/share/movie.iso");
+        Uri uri = new Uri("https://nas.example/share/movie.iso");
 
         long len = ds.open(new DataSpec(uri, 0, C.LENGTH_UNSET));
         check(len == expected.length, "ISO-9660 DVD length: " + len);

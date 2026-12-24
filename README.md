@@ -1,6 +1,6 @@
 # NTV 精简骨架（NSH）
 
-基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.10.0**（TSX + nshm Rust，mixed 模式）的精简应用骨架：保留最小可运行的布局、页面、组件、设计系统、核心基础设施、原生扩展与示例页面，用于后续按页面/模块扩展。
+基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.11.0**（TSX + nshm Rust，mixed 模式）的精简应用骨架：保留最小可运行的布局、页面、组件、设计系统、核心基础设施、原生扩展与示例页面，用于后续按页面/模块扩展。
 
 > 本仓库为精简骨架分支：原项目的大量业务页面、组件、文档与 CI 流水线已移除，仅保留骨架代码、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 等运行与构建所需内容。
 
@@ -51,10 +51,9 @@
 │       └── prefs/              # 设备偏好：tv-mode.ts
 ├── ext/                        # Rust 原生扩展（nshm native modules）
 │   ├── ntv-native/             # 插件运行时（QuickJS 沙箱）、Stremio、备份、片库索引文件
-│   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav / smb
+│   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav
 │   ├── ntv-player/             # 统一 LGPL libmpv 播放器、媒体网关、投屏、下载、去广告
 │   ├── ntv-torrent/            # 内置 librqbit P2P 引擎
-│   ├── ntv-smb/                # 纯 Rust SMB2/3 客户端
 │   └── ntv-i18n/               # Rust 侧文案
 ├── plugin-sdk/                 # 插件作者工具（独立 npm 包）：ntvp CLI、类型定义、模板、示例
 ├── tools/                      # 构建/发布/审计脚本（rust-lock、locales、check-plugins、release-*、mpv-windows 等）
@@ -181,7 +180,7 @@ nsh run       # Windows 桌面开发宿主（支持热更新）
 
 ## 3. 如何实现插件
 
-NTV 的插件是**单个 JavaScript 文件**（ES 模块），在 `ext/ntv-native` 的 QuickJS 沙箱中执行，不需要改应用或重新打包。内置插件（`ext/ntv-native/plugins/`：`douban.js`、`tmdb.js`、`maccms.js`、`webdav.js`、`smb.js`）与第三方插件遵守同一份约定。
+NTV 的插件是**单个 JavaScript 文件**（ES 模块），在 `ext/ntv-native` 的 QuickJS 沙箱中执行，不需要改应用或重新打包。内置插件（`ext/ntv-native/plugins/`：`douban.js`、`tmdb.js`、`maccms.js`、`webdav.js`）与第三方插件遵守同一份约定。
 
 ### 3.1 插件文件结构
 
@@ -250,7 +249,7 @@ export const catalog = {
 - `html`（CSS 选择器解析）、`util`（编码/哈希/JSON/XML/URL/sleep）
 - `crypto`（AES/DES/3DES/RSA/随机数/编码转换）
 - `storage`（按插件隔离的持久化 KV，256 KB）、`cache`（带有效期内存缓存）
-- `console`、`config`（冻结的配置项）、`smb`（列 SMB 目录）、`media`（片名识别/分类/字幕配对）
+- `console`、`config`（冻结的配置项）、`media`（片名识别/分类/字幕配对）
 
 **插件不画界面**：只返回数据与描述，界面由应用内置组件渲染（`catalog` 的 `Section[]` 有 `hero`/`posters`/`backdrops`/`tiles`/`people`/`images`/`facts`/`text` 八种 layout）。
 
@@ -270,7 +269,7 @@ export const catalog = {
 
 | 工具 | 版本/说明 |
 |---|---|
-| nsh CLI | 严格 **0.10.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.10.0 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
+| nsh CLI | 严格 **0.11.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.11.0 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
 | Rust | 由 `rust-toolchain.toml` 锁定（rustup 自动安装） |
 | Node | 22+（`tools/*.mjs` 脚本；应用本身无 npm 依赖） |
 | Android 构建 | Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`、`ndk;27.1.12297006`）、JDK 17 |
@@ -325,7 +324,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 - 相对 import 解析检查、`src/components/ui/index.ts` 导出覆盖检查
 - Rust crate 可单独 `cargo check`（`ext/*`）
 
-`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.10.0 及对应 SDK/JDK 的环境执行。
+`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.11.0 及对应 SDK/JDK 的环境执行。
 
 ---
 
@@ -335,7 +334,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 
 | 工作流 | 触发 | 内容 |
 |---|---|---|
-| `ci.yml`（CI） | `push` 到 `feature/tv`、`pull_request`、`workflow_dispatch` | `rust`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（5 个 `ext/*` crate）、`ntv-i18n`/`ntv-smb`/`ntv-torrent` 测试；`app`：`tools/locales.mjs`、`nsh check`、`nsh build`、`nsh test`、`tools/rust-lock.mjs --check`、`tools/check-plugins.mjs`；`sdk`：构建 `ntv-plugin`、`npm ci`、Node/Bun 两套 SDK 测试 |
+| `ci.yml`（CI） | `push` 到 `feature/tv`、`pull_request`、`workflow_dispatch` | `rust`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（4 个 `ext/*` crate）、`ntv-i18n`/`ntv-torrent` 测试；`app`：`tools/locales.mjs`、`nsh check`、`nsh build`、`nsh test`、`tools/rust-lock.mjs --check`、`tools/check-plugins.mjs`；`sdk`：构建 `ntv-plugin`、`npm ci`、Node/Bun 两套 SDK 测试 |
 | `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 `android`（3 ABI APK + `update.json`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
 
 ### 5.1 如何触发

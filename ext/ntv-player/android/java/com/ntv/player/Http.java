@@ -113,10 +113,8 @@ final class Http {
         return Math.max(MIN_BUDGET, Math.min(MAX_BUDGET, Runtime.getRuntime().maxMemory() / 4));
     }
 
-    /** The network data source of an episode: SMB goes to {@link Smb}, one needing range transfers to {@link TransferDataSource} (a site without range support falls back to plain reads) and the rest to plain HTTP. */
+    /** The network data source of an episode: one needing range transfers to {@link TransferDataSource} (a site without range support falls back to plain reads) and the rest to plain HTTP. */
     static DataSource.Factory network(Media media) {
-        // A file in an SMB share: the protocol is in Rust and the credentials are the episode's Authorization (see Smb)
-        if (Smb.isSmb(media.url)) return Smb.factory(media.headers);
         HttpDataSource.Factory plain = http(media.headers);
         if (!media.transfers()) return plain;
         // As with plain HTTP: the system User-Agent when none is given

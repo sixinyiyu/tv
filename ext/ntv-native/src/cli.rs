@@ -21,7 +21,7 @@ use crate::{
     infrastructure::{
         cli_net::{self, CliFetcher, Fixture, Recorder},
         script::{
-            CALL_DEADLINE, DelayTimer, HttpCache, Memo, NetworkShares, PluginStorage, Services,
+            CALL_DEADLINE, DelayTimer, HttpCache, Memo, PluginStorage, Services,
             cancel::CancelToken,
         },
     },
@@ -169,7 +169,6 @@ fn execute(options: &Options) -> Result<Value, String> {
     let storage = PluginStorage::new(options.storage.clone());
     let services = Services {
         fetcher: Rc::new(CliFetcher::new(fixtures, options.offline, recorder)),
-        shares: Rc::new(NetworkShares),
         storage: storage.clone(),
         memo: Memo::new(),
         http_cache: HttpCache::new(),

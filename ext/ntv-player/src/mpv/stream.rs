@@ -4,7 +4,7 @@
 //!   `opensubtitles_hash_from_chunks`) and packed subtitle response decoding (`unpack_fetched_subtitle`),
 //!   compiled and unit-tested on all host and desktop targets as well as Android.
 //! - **Android (`cfg(target_os = "android")`)**: `StreamContext` bridges `ntv://` directly to Java `StreamBridge`
-//!   (HTTP/HTTPS, WebDAV, cloud drives via `TransferHub`, SMB2/3 via `SmbDataSource`, offline `SimpleCache`,
+//!   (HTTP/HTTPS, WebDAV, cloud drives via `TransferHub`, offline `SimpleCache`,
 //!   and Blu-ray/DVD discs via `DiscDataSource`) without loopback HTTP overhead.
 //!
 //! ABI invariants enforced in the Android bridge:

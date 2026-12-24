@@ -650,10 +650,6 @@ mod tests {
             vobsub_companion_url("https://nas.local/movie.idx?token=1#a").as_deref(),
             Some("https://nas.local/movie.sub?token=1#a")
         );
-        assert_eq!(
-            vobsub_companion_url("smb://nas/share/MOVIE.IDX").as_deref(),
-            Some("smb://nas/share/MOVIE.SUB")
-        );
         assert_eq!(vobsub_companion_url("https://nas.local/movie.srt"), None);
     }
 

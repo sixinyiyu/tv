@@ -1,5 +1,5 @@
-//! Host capability tests (`http`, `util`, `crypto`, `html`, `storage`, `cache`, `i18n`, `smb`,
-//! `media`, `console`) using fake network/SMB/storage backends.
+//! Host capability tests (`http`, `util`, `crypto`, `html`, `storage`, `cache`, `i18n`,
+//! `media`, `console`) using fake network/storage backends.
 
 use std::{cell::RefCell, rc::Rc};
 
@@ -707,103 +707,6 @@ fn memory_cache_persists_expires_and_is_isolated() {
     );
     assert_eq!(call_as("memo-a", "memoRead"), json!("v1"));
     assert_eq!(call_as("memo-b", "memoRead"), Value::Null);
-}
-
-#[derive(Default)]
-struct Nas(RefCell<Vec<(String, String, String)>>);
-
-impl super::host::Shares for Nas {
-    fn list(
-        &self,
-        address: ntv_smb::SmbAddress,
-        credentials: ntv_smb::Credentials,
-    ) -> super::host::smb::ShareFuture {
-        self.0.borrow_mut().push((
-            format!(
-                "{}|{}|{}",
-                address.server(),
-                address.share(),
-                address.path()
-            ),
-            credentials.user.clone(),
-            credentials.password.clone(),
-        ));
-        let res = if address.share() == "影视" && address.path().is_empty() {
-            Ok(vec![
-                ntv_smb::Entry {
-                    name: "电影".into(),
-                    dir: true,
-                    size: 0,
-                },
-                ntv_smb::Entry {
-                    name: "肖申克的救赎 (1994).mkv".into(),
-                    dir: false,
-                    size: 1 << 33,
-                },
-            ])
-        } else {
-            Err(ntv_smb::SmbError::NotFound)
-        };
-        Box::pin(async move { res })
-    }
-}
-
-#[test]
-fn smb_list_credentials_hosts_and_errors() {
-    const NAS: &str = r#"
-export async function list(url, user) {
-  return user ? await smb.list(url, { username: user, password: "p:w" }) : await smb.list(url);
-}
-export async function failure(url) {
-  try { await smb.list(url); } catch (e) { return String(e.message); }
-  return "没有出错";
-}
-"#;
-    let nas = Rc::new(Nas::default());
-    let hosts = ["nas.local".to_owned()];
-    let services = Services {
-        shares: nas.clone(),
-        ..Services::with_fetcher(Rc::new(Drive::default()))
-    };
-    let sb = sandbox("t", &hosts, &[], services);
-    let run = |export: &str, args: &[Value]| block_on(call(NAS, &sb, export, args)).unwrap();
-    assert_eq!(
-        run(
-            "list",
-            &[
-                json!("smb://NAS.local:4450/%E5%BD%B1%E8%A7%86/"),
-                json!("张三")
-            ]
-        ),
-        json!([
-            { "name": "电影", "dir": true, "size": 0 },
-            { "name": "肖申克的救赎 (1994).mkv", "dir": false, "size": 8589934592u64 }
-        ])
-    );
-    assert_eq!(
-        nas.0.borrow()[0],
-        ("nas.local:4450|影视|".into(), "张三".into(), "p:w".into())
-    );
-    run("list", &[json!("smb://nas.local/影视")]);
-    assert_eq!(nas.0.borrow()[1].1, "guest");
-    let asked = nas.0.borrow().len();
-    assert_eq!(
-        run("failure", &[json!("smb://nas.local/影视/没有")]),
-        json!("SMB 共享里找不到这个文件或目录")
-    );
-    assert!(
-        run("failure", &[json!("smb://evil.example/s")])
-            .as_str()
-            .unwrap()
-            .contains("不在插件声明的域名内")
-    );
-    assert!(
-        run("failure", &[json!("smb://u:p@nas.local/影视")])
-            .as_str()
-            .unwrap()
-            .contains("不能写账号密码")
-    );
-    assert_eq!(nas.0.borrow().len(), asked + 1);
 }
 
 #[test]

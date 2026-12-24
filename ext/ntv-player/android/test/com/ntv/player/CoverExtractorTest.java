@@ -48,8 +48,6 @@ public final class CoverExtractorTest {
                 CoverExtractor.validateRemoteUrl(" https://cdn.example/poster.jpg ")), "https allowed");
         check("http://192.168.1.2:8080/video.mkv".equals(
                 CoverExtractor.validateRemoteUrl("http://192.168.1.2:8080/video.mkv")), "http allowed");
-        check("smb://nas/share/movie.mp4".equals(
-                CoverExtractor.validateRemoteUrl("smb://nas/share/movie.mp4")), "smb allowed");
 
         String[] bad = {
             null, "", "   ", "file:///etc/passwd", "content://pkg/1", "javascript:alert(1)",

@@ -575,13 +575,7 @@ final class NtvInit {
     static Context context() { return new Context(); }
 }
 `,
-    "com/ntv/player/Smb.java": `package com.ntv.player;
-import androidx.media3.datasource.DataSource;
-import java.util.Map;
-final class Smb {
-    static DataSource.Factory or(Map<String, String> headers, DataSource.Factory other) { return other; }
-}
-`,
+
     "com/ntv/player/Downloads.java": `package com.ntv.player;
 import android.content.Context;
 import androidx.media3.datasource.cache.ContentMetadata;

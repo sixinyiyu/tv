@@ -232,7 +232,7 @@ declare namespace NTV {
 
   /** One external subtitle, listed with the source's own in the player's "字幕" and fetched with this episode's headers. */
   interface Subtitle {
-    /** Has to be http / https, or smb:// for an SMB share. */
+    /** Has to be http or https. */
     url: string;
     /** The name shown; named after the language without one. */
     name?: string | null;
@@ -465,22 +465,6 @@ declare namespace NTV {
     keys(): string[];
   }
 
-  /**
-   * SMB shares (Windows shared folders, NAS; SMB 2/3). The URL is `smb://host[:port]/share/path` with Chinese and the rest in the path percent encoded;
-   * the host has to be in `@hosts`. Reading files is not here: an episode writes the `smb://` URL and an `Authorization: Basic` header and the player reads it itself.
-   */
-  interface Smb {
-    /** Lists a directory (sorted by name, without `.` and `..`, 10000 entries at most); without a user name it is a guest. A failure throws a reason in the app's language (a failed login, not found...). */
-    list(url: string, account?: { username?: string; password?: string }): Promise<SmbEntry[]>;
-  }
-
-  interface SmbEntry {
-    name: string;
-    dir: boolean;
-    /** The file's size in bytes, 0 for a directory. */
-    size: number;
-  }
-
   /** Title recognition (done by the host with rules shared by the plugins; see media in host-api.md). */
   interface MediaNames {
     /** Recognizes one file name or folder name, with `title` an empty string when no title is found. */
@@ -590,8 +574,6 @@ declare const storage: NTV.Storage;
 declare const cache: NTV.Cache;
 /** The language the app shows, for the plugin's own texts (`i18n.pick`) and requests that depend on it. */
 declare const i18n: NTV.I18n;
-/** Lists a directory in an SMB share. */
-declare const smb: NTV.Smb;
 /** Recognizes films from file and folder names. */
 declare const media: NTV.MediaNames;
 declare const console: NTV.Console;

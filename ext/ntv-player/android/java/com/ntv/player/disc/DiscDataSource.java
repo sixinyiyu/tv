@@ -112,7 +112,7 @@ public final class DiscDataSource implements DataSource {
     private boolean upstreamOpen;
     /** Buffered 64 KiB M2TS -&gt; 188-byte TS stripper, lazily created only for M2TS/Blu-ray ISO streams. */
     private M2ts.Stripper stripper;
-    /** Reused probed head for plain extensionless files opened at offset 0 (eliminates a duplicate HTTP/SMB open). */
+    /** Reused probed head for plain extensionless files opened at offset 0 (eliminates a duplicate HTTP open). */
     private byte[] plainHead;
     private int plainHeadPos;
     private int plainHeadLen;

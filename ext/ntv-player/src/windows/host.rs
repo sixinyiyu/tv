@@ -191,7 +191,7 @@ impl WindowsPlayerHost {
         self.advance_generation(u64::MAX);
     }
 
-    /// Updates episode HTTP/SMB headers for `generation` if not superseded.
+    /// Updates episode HTTP headers for `generation` if not superseded.
     pub(super) fn set_active_headers(
         &self,
         generation: u64,

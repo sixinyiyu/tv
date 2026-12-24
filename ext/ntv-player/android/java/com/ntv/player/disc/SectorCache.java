@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * Bounded LRU aligned-window cache (256 KiB windows, up to 2 MiB RAM) for disc metadata parsing.
- * Collapses dozens to hundreds of serial 2 KiB descriptor/ICB/directory/MPLS reads across HTTP/SMB
+ * Collapses dozens to hundreds of serial 2 KiB descriptor/ICB/directory/MPLS reads across HTTP
  * into a handful of bulk range reads without ever issuing a past-EOF request.
  */
 final class SectorCache implements Bytes {

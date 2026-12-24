@@ -429,7 +429,7 @@ pub(crate) fn build_manifest_headers(
     out.into_bytes()
 }
 
-/// Serializes `200 OK` or `206 Partial Content` headers for a media segment, SMB file, or relay body.
+/// Serializes `200 OK` or `206 Partial Content` headers for a media segment or relay body.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_media_headers(
     partial: bool,

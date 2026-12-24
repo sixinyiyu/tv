@@ -1,10 +1,9 @@
-//! JNI entrypoints for Java helper classes (`AdFilter`, `CastProxy`, and `Smb`).
+//! JNI entrypoints for Java helper classes (`AdFilter` and `CastProxy`).
 
 use nsh::jni::{
     JNIEnv,
-    errors::Result as JniResult,
-    objects::{JByteArray, JByteBuffer, JClass, JString},
-    sys::{jboolean, jbyteArray, jint, jlong, jlongArray},
+    objects::{JByteArray, JClass, JString},
+    sys::{jboolean, jbyteArray},
 };
 
 use crate::jvm;
@@ -107,84 +106,4 @@ pub extern "system" fn Java_com_ntv_player_CastProxy_nativePrepareSubtitle<'loca
             std::ptr::null_mut()
         }
     }
-}
-
-/// Exception thrown on SMB failures (read by Java's `Smb.reasonOf` along the cause chain).
-const SMB_EXCEPTION: &str = "com/ntv/player/Smb$SmbException";
-
-/// `Smb.nativeOpen`: opens a file in an SMB share and returns `long[]{handle, length}`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_ntv_player_Smb_nativeOpen<'local>(
-    mut env: JNIEnv<'local>,
-    _: JClass<'local>,
-    url: JString<'local>,
-    authorization: JString<'local>,
-) -> jlongArray {
-    let Some(url) = jvm::read_string(&mut env, &url) else {
-        return std::ptr::null_mut();
-    };
-    let authorization = jvm::read_string(&mut env, &authorization);
-    match crate::smb::open(&url, authorization.as_deref()) {
-        Ok((handle, length)) => {
-            let pair = || -> JniResult<jlongArray> {
-                let array = env.new_long_array(2)?;
-                env.set_long_array_region(&array, 0, &[handle, length as jlong])?;
-                Ok(array.into_raw())
-            };
-            pair().unwrap_or_else(|_| {
-                crate::smb::close(handle);
-                std::ptr::null_mut()
-            })
-        }
-        Err(e) => {
-            let _ = env.throw_new(SMB_EXCEPTION, e.to_string());
-            std::ptr::null_mut()
-        }
-    }
-}
-
-/// `Smb.nativeReadDirect`: zero-copy read into a Java `DirectByteBuffer`, returning bytes read or -1 at EOF.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_ntv_player_Smb_nativeReadDirect<'local>(
-    mut env: JNIEnv<'local>,
-    _: JClass<'local>,
-    handle: jlong,
-    position: jlong,
-    buffer: JByteBuffer<'local>,
-    length: jint,
-) -> jint {
-    if position < 0 || length <= 0 {
-        return 0;
-    }
-    let (Ok(ptr), Ok(cap)) = (
-        env.get_direct_buffer_address(&buffer),
-        env.get_direct_buffer_capacity(&buffer),
-    ) else {
-        let _ = env.throw_new(SMB_EXCEPTION, "SMB buffer must be a direct ByteBuffer");
-        return -1;
-    };
-    let want = (length as usize).min(cap);
-    if want == 0 {
-        return 0;
-    }
-    // SAFETY: `buffer` is a live JNI direct buffer owned exclusively by the calling `SmbDataSource` thread.
-    let slice = unsafe { std::slice::from_raw_parts_mut(ptr, want) };
-    match crate::smb::read(handle, position as u64, slice) {
-        Ok(0) => -1,
-        Ok(n) => n as jint,
-        Err(e) => {
-            let _ = env.throw_new(SMB_EXCEPTION, e.to_string());
-            -1
-        }
-    }
-}
-
-/// `Smb.nativeClose`: closes the handle (an already closed one is ignored).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_ntv_player_Smb_nativeClose<'local>(
-    _: JNIEnv<'local>,
-    _: JClass<'local>,
-    handle: jlong,
-) {
-    crate::smb::close(handle);
 }

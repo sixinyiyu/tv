@@ -47,8 +47,8 @@ use futures::{
 use super::{
     http::{HttpError, Reply, Request},
     script::{
-        CALL_DEADLINE, FetchFuture, Fetcher, HttpCache, Memo, NetworkShares, PluginStorage,
-        Services, SleepFuture, Timer, cancel::CancelToken,
+        CALL_DEADLINE, FetchFuture, Fetcher, HttpCache, Memo, PluginStorage, Services, SleepFuture,
+        Timer, cancel::CancelToken,
     },
 };
 use crate::i18n::tr;
@@ -196,8 +196,6 @@ where
         let proxy = Rc::new(Proxy(io_tx));
         let services = Services {
             fetcher: proxy.clone(),
-            // SMB bypasses the engine thread: `ntv-smb` runs on its own smol reactor (`nsh` fetch is HTTP-only).
-            shares: Rc::new(NetworkShares),
             timer: proxy,
             storage: shared.storage,
             memo: shared.memo,

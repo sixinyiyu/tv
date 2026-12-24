@@ -605,7 +605,6 @@ fn resolve_and_load_media(
     // Sniff extensionless HTTP(S) streams when `stream_hint` is `Auto` (matching Android).
     if media.stream_hint == Some(StreamHint::Auto)
         && !media.is_direct_protocol()
-        && !media.is_smb()
         && !media.is_hls()
         && !media.is_dash()
     {

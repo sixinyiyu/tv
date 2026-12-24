@@ -5,7 +5,7 @@
 //! - **Subtitles** ([`subtitle`]): decompresses gzip, normalizes legacy CJK encodings to UTF-8, and transcodes SRT/ASS/SSA/VTT/LRC/SMI/TTML into clean UTF-8 `.srt` served by `CastProxy` (`/{sid}/sub/{index}.srt`) with `CaptionInfo.sec` headers;
 //! - **High performance**: what HLS hands the TV is the URL of the casting proxy on the phone (Java `CastProxy`). The proxy only rewrites the playlist (stripping ads and turning URLs into absolute ones,
 //!   [`rewrite`]) and by default the TV fetches segments straight from the CDN so the phone uses almost no traffic; only when headers are needed or the episode is downloaded locally do segments go through the proxy.
-//!   A single file goes through the proxy when it needs headers, is local, is in an SMB share, needs concurrent ranges or renewal (a cloud drive), or carries external text subtitles;
+//!   A single file goes through the proxy when it needs headers, is local, needs concurrent ranges or renewal (a cloud drive), or carries external text subtitles;
 //!   other direct MP4s and the like are handed to the TV by their original URL.
 //!
 //! Every network call happens on a background thread; the module functions only send commands and read snapshots while TSX polls `status` every second.
@@ -368,7 +368,7 @@ fn discover() {
 
 /// Decides the URL and external subtitle URLs handed to the TV.
 ///
-/// Opens `CastProxy` whenever the stream is HLS, needs relaying (headers, local download, SMB, or range transfer),
+/// Opens `CastProxy` whenever the stream is HLS, needs relaying (headers, local download, or range transfer),
 /// or carries castable external text subtitles (so TVs receive proxied UTF-8 `.srt` tracks + `CaptionInfo.sec`).
 fn prepare(renderer: &Renderer, request: &CastRequest) -> Result<Media, String> {
     prepare_with(renderer, request, |ip, media, relay, route, active_sub| {
@@ -388,7 +388,7 @@ fn prepare_with(
     let mut media = request.media.clone();
     media.url = media_url.to_owned();
     let hls = media.is_hls();
-    let relay = !media.headers.is_empty() || request.local || media.is_smb() || media.transfers();
+    let relay = !media.headers.is_empty() || request.local || media.transfers();
     let has_text_subtitles = media
         .subtitles
         .iter()

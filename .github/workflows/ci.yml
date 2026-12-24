@@ -1,5 +1,5 @@
 # Checks every push to feature/tv and every pull request:
-# - Rust formatting, clippy and crate tests (ntv-i18n, ntv-smb, ntv-torrent)
+# - Rust formatting, clippy and crate tests (ntv-i18n, ntv-torrent)
 # - The app: translations, nsh check/build/test, Cargo.lock pin check, plugin types
 # - The plugin SDK: ntv-plugin engine build, npm ci, Node and Bun test suites
 name: CI
@@ -34,16 +34,15 @@ jobs:
         with:
           workspaces: |
             ext/ntv-i18n
-            ext/ntv-smb
             ext/ntv-native
             ext/ntv-player
             ext/ntv-torrent
       - name: Formatting
-        run: for crate in ntv-i18n ntv-smb ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo fmt --check); done
+        run: for crate in ntv-i18n ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo fmt --check); done
       - name: Clippy
-        run: for crate in ntv-i18n ntv-smb ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo clippy --locked --all-targets -- -D warnings); done
-      - name: ntv-i18n, ntv-smb and ntv-torrent tests
-        run: for crate in ntv-i18n ntv-smb ntv-torrent; do (cd "ext/$crate" && cargo test --locked); done
+        run: for crate in ntv-i18n ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo clippy --locked --all-targets -- -D warnings); done
+      - name: ntv-i18n and ntv-torrent tests
+        run: for crate in ntv-i18n ntv-torrent; do (cd "ext/$crate" && cargo test --locked); done
 
   app:
     name: App type check and tests
@@ -66,10 +65,10 @@ jobs:
           cache-directories: target
       - name: Translations complete and consistent
         run: node tools/locales.mjs
-      # Pinned to match ext/*/Cargo.toml (=0.10.0)
+      # Pinned to match ext/*/Cargo.toml (=0.11.0)
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
-          version: v0.10.0
+          version: v0.11.0
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
       - name: Type check (cargo check and tsc)

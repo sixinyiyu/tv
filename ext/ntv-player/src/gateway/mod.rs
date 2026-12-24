@@ -1,6 +1,6 @@
 //! Cross-platform desktop loopback media gateway (`127.0.0.1:0`).
 //!
-//! Replaces Android's Java `LocalMediaProxy` and `SmbDataSource` on desktop targets with a pure
+//! Replaces Android's Java `LocalMediaProxy` on desktop targets with a pure
 //! Rust Tokio HTTP/1.1 loopback server that `libmpv` opens instead of the origin URL:
 //! - **HLS (`.m3u8`)**: fetches manifests with per-episode headers (preserving `Referer` across
 //!   redirects and stripping credentials across origins), applies [`crate::ads::strip`] via
@@ -9,11 +9,8 @@
 //!   headers, and prefetches up to 2 VOD segments ahead within strict 4 MiB / 8 MiB memory caps.
 //! - **DASH (`.mpd`)**: rewrites absolute `<BaseURL>` elements, propagates upstream manifest
 //!   redirects via `302 Found`, allowlists authorities, and proxies segments with RFC 9110 Ranges.
-//! - **SMB (`smb://`)**: serves files from `ntv-smb`'s shared connection pool with full RFC 9110
-//!   Range support (`200`/`206`/`416`/`HEAD`) and localized SMB error diagnostics.
-//! - **Transport probing & subtitles**: reuses the shared HTTP client and `ntv-smb` for
-//!   extensionless HTTP(S) transport sniffing (`#EXTM3U` / `<MPD`) and desktop external subtitle
-//!   fetching.
+//! - **Transport probing & subtitles**: reuses the shared HTTP client for extensionless HTTP(S)
+//!   transport sniffing (`#EXTM3U` / `<MPD`) and desktop external subtitle fetching.
 
 mod dash;
 mod error;
@@ -24,7 +21,6 @@ mod range;
 mod relay;
 mod server;
 mod session;
-mod smb_handler;
 mod upstream;
 
 #[cfg(test)]
@@ -35,7 +31,6 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-use ntv_smb::{Credentials, SmbAddress};
 use url::Url;
 
 use crate::media::{PlayMedia, StreamHint, sniff_stream_transport};
@@ -47,12 +42,10 @@ use crate::cast::rewrite::{Route as RewriteRoute, proxied as hls_proxied};
 
 use self::{
     dash::{authority_of, canonical_dash_upstream_url, dash_proxy_url},
-    http_proto::{content_type_for_name, sanitize_url_filename},
+    http_proto::sanitize_url_filename,
     server::{RunningServer, ServerConfig},
-    session::{RouteKind, SessionState, SmbTarget},
-    upstream::{
-        HttpUpstream, NtvSmbOpener, ReqwestUpstream, SmbOpener, ensure_rustls_crypto_provider,
-    },
+    session::{RouteKind, SessionState},
+    upstream::{HttpUpstream, ReqwestUpstream, ensure_rustls_crypto_provider},
 };
 
 /// Leading bytes read when sniffing extensionless HTTP(S) URLs (`#EXTM3U` / `<MPD`).
@@ -61,13 +54,12 @@ const TRANSPORT_PROBE_BYTES: usize = 512;
 /// Returns whether `media` should be routed through the loopback gateway on desktop.
 ///
 /// Direct progressive HTTP(S) files without response-header overrides and direct protocols
-/// (`rtmp://`, `rtsp://`, `ftp://`) can be handed straight to `libmpv`; HLS, DASH, SMB, and
+/// (`rtmp://`, `rtsp://`, `ftp://`) can be handed straight to `libmpv`; HLS, DASH, and
 /// streams carrying response-header overrides go through the gateway.
 #[allow(dead_code)]
 pub fn needs_gateway(media: &PlayMedia) -> bool {
     media.is_hls()
         || media.is_dash()
-        || media.is_smb()
         || media
             .response_headers
             .as_ref()
@@ -82,9 +74,6 @@ pub fn needs_gateway(media: &PlayMedia) -> bool {
 pub fn probe_transport(media: &PlayMedia) -> StreamHint {
     if media.is_direct_protocol() {
         return StreamHint::Direct;
-    }
-    if media.is_smb() {
-        return StreamHint::Progressive;
     }
     if let Some(hint) = media.stream_hint
         && hint != StreamHint::Auto
@@ -129,11 +118,10 @@ async fn probe_transport_async(
     sniff_stream_transport(&resp.effective_url, resp.content_type.as_deref(), &head)
 }
 
-/// Fetches an external subtitle over HTTP(S) or SMB2/3, capped strictly at `max_bytes`.
+/// Fetches an external subtitle over HTTP(S), capped strictly at `max_bytes`.
 ///
 /// Reuses the gateway's shared HTTP client (preserving `Referer`, stripping credentials across
-/// origins) and `ntv-smb`'s shared connection pool so desktop `PlayerHost::fetch_subtitle` shares
-/// the same transport stack as playback.
+/// origins) so desktop `PlayerHost::fetch_subtitle` shares the same transport stack as playback.
 #[allow(dead_code)]
 pub fn fetch_subtitle(
     url: &str,
@@ -146,57 +134,16 @@ pub fn fetch_subtitle(
     }
     let rt = GatewayRuntime::get().map_err(|e| e.to_string())?;
     let http = Arc::clone(&rt.http);
-    let smb = Arc::clone(&rt.smb);
-    rt.tokio.block_on(fetch_subtitle_async(
-        http.as_ref(),
-        smb,
-        url,
-        headers,
-        max_bytes,
-    ))
+    rt.tokio
+        .block_on(fetch_subtitle_async(http.as_ref(), url, headers, max_bytes))
 }
 
 async fn fetch_subtitle_async(
     http: &dyn HttpUpstream,
-    smb: Arc<dyn SmbOpener>,
     url: &str,
     headers: &BTreeMap<String, String>,
     max_bytes: usize,
 ) -> Result<(Option<String>, Vec<u8>), String> {
-    if SmbAddress::is_smb(url) {
-        let address = SmbAddress::parse(url).map_err(|e| e.to_string())?;
-        let credentials =
-            Credentials::from_headers(headers.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-                .map_err(|e| e.to_string())?;
-        let bytes = tokio::task::spawn_blocking(move || {
-            let file = smb
-                .open(&address, &credentials)
-                .map_err(|e| e.to_string())?;
-            let len = file.len();
-            if len > max_bytes as u64 {
-                return Err(format!("subtitle exceeds limit of {max_bytes} bytes"));
-            }
-            let target_len = usize::try_from(len)
-                .map_err(|_| format!("subtitle exceeds limit of {max_bytes} bytes"))?;
-            let mut out = vec![0u8; target_len];
-            let mut offset = 0usize;
-            while offset < target_len {
-                let n = file
-                    .read_at(&mut out[offset..], offset as u64)
-                    .map_err(|e| e.to_string())?;
-                if n == 0 {
-                    break;
-                }
-                offset += n;
-            }
-            out.truncate(offset);
-            Ok::<Vec<u8>, String>(out)
-        })
-        .await
-        .map_err(|e| format!("subtitle SMB task failed: {e}"))??;
-        return Ok((None, bytes));
-    }
-
     let parsed = Url::parse(url).map_err(|e| format!("invalid subtitle URL: {e}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(format!(
@@ -219,8 +166,8 @@ async fn fetch_subtitle_async(
 /// Active loopback gateway session for a single playback item.
 ///
 /// Dropping or calling [`Self::close`] cancels all in-flight upstream requests, retry backoffs,
-/// and VOD prefetch tasks, revokes the session token, releases any SMB file handle, and shuts down
-/// the loopback listener once the last session closes.
+/// and VOD prefetch tasks, revokes the session token, and shuts down the loopback listener once
+/// the last session closes.
 #[allow(dead_code)]
 pub struct GatewaySession {
     url: String,
@@ -264,9 +211,9 @@ impl Drop for GatewaySession {
 
 /// Opens a new token-scoped loopback session for `media` on the process-wide desktop gateway.
 ///
-/// Validates URLs and SMB credentials synchronously without blocking on network I/O or spawning
-/// runtime threads on invalid input; the loopback server starts lazily on the first valid session
-/// and shuts down when the last session closes.
+/// Validates URLs synchronously without blocking on network I/O or spawning runtime threads on
+/// invalid input; the loopback server starts lazily on the first valid session and shuts down
+/// when the last session closes.
 #[allow(dead_code)]
 pub fn open(media: &PlayMedia) -> Result<GatewaySession, GatewayError> {
     let validated = validate_media(media)?;
@@ -278,7 +225,6 @@ pub fn open(media: &PlayMedia) -> Result<GatewaySession, GatewayError> {
         None => {
             let started = rt.tokio.block_on(RunningServer::start(
                 Arc::clone(&rt.http),
-                Arc::clone(&rt.smb),
                 ServerConfig::default(),
             ))?;
             let arc = Arc::new(started);
@@ -315,10 +261,9 @@ pub(crate) struct GatewayServer {
 impl GatewayServer {
     pub(crate) async fn start(
         http: Arc<dyn HttpUpstream>,
-        smb: Arc<dyn SmbOpener>,
         config: ServerConfig,
     ) -> Result<Self, GatewayError> {
-        let server = RunningServer::start(http, smb, config).await?;
+        let server = RunningServer::start(http, config).await?;
         Ok(Self {
             server: Arc::new(server),
         })
@@ -348,12 +293,6 @@ impl GatewayServer {
 }
 
 enum ValidatedTarget {
-    Smb {
-        address: SmbAddress,
-        credentials: Credentials,
-        safe_name: String,
-        fallback_mime: &'static str,
-    },
     Dash {
         raw_url: String,
         parsed: Url,
@@ -379,21 +318,7 @@ fn validate_media(media: &PlayMedia) -> Result<ValidatedMedia, GatewayError> {
         return Err(GatewayError::InvalidMedia("media URL is empty".to_owned()));
     }
 
-    let target = if media.is_smb() {
-        let address =
-            SmbAddress::parse(raw_url).map_err(|e| GatewayError::InvalidMedia(e.to_string()))?;
-        let credentials =
-            Credentials::from_headers(media.headers.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-                .map_err(|e| GatewayError::InvalidMedia(e.to_string()))?;
-        let safe_name = sanitize_url_filename(address.path());
-        let fallback_mime = content_type_for_name(address.path());
-        ValidatedTarget::Smb {
-            address,
-            credentials,
-            safe_name,
-            fallback_mime,
-        }
-    } else if media.is_dash() {
+    let target = if media.is_dash() {
         let parsed = Url::parse(raw_url)
             .map_err(|e| GatewayError::InvalidMedia(format!("invalid DASH URL: {e}")))?;
         let authority = authority_of(&parsed).ok_or_else(|| {
@@ -454,18 +379,6 @@ where
     let base = format!("http://127.0.0.1:{}/{token}", server.port());
 
     let (kind, playback_url, state) = match validated.target {
-        ValidatedTarget::Smb {
-            address,
-            credentials,
-            safe_name,
-            fallback_mime,
-        } => {
-            let smb = SmbTarget::new(address, credentials, fallback_mime);
-            let state =
-                SessionState::new(token.clone(), SessionKind::Smb, validated.media, Some(smb));
-            let url = format!("{base}/smb/{safe_name}");
-            (SessionKind::Smb, url, state)
-        }
         ValidatedTarget::Dash {
             raw_url,
             parsed,
@@ -473,7 +386,7 @@ where
             canonical,
         } => {
             let url = dash_proxy_url(&base, &parsed).unwrap_or_else(|| format!("{base}/d/"));
-            let state = SessionState::new(token.clone(), SessionKind::Dash, validated.media, None);
+            let state = SessionState::new(token.clone(), SessionKind::Dash, validated.media);
             state.allow_dash_host(authority);
             state.register_dash_manifest(raw_url);
             state.register_dash_manifest(canonical);
@@ -481,13 +394,13 @@ where
         }
         ValidatedTarget::Hls { raw_url } => {
             let url = hls_proxied(&base, RewriteRoute::List, "m3u8", &raw_url);
-            let state = SessionState::new(token.clone(), SessionKind::Hls, validated.media, None);
+            let state = SessionState::new(token.clone(), SessionKind::Hls, validated.media);
             state.allow_hls(RouteKind::List, raw_url);
             (SessionKind::Hls, url, state)
         }
         ValidatedTarget::Http { safe_name } => {
             let url = format!("{base}/f/{safe_name}");
-            let state = SessionState::new(token.clone(), SessionKind::Http, validated.media, None);
+            let state = SessionState::new(token.clone(), SessionKind::Http, validated.media);
             (SessionKind::Http, url, state)
         }
     };
@@ -518,7 +431,6 @@ fn generate_token() -> Result<String, GatewayError> {
 struct GatewayRuntime {
     tokio: tokio::runtime::Runtime,
     http: Arc<dyn HttpUpstream>,
-    smb: Arc<dyn SmbOpener>,
     server: Mutex<Option<Arc<RunningServer>>>,
 }
 
@@ -535,11 +447,9 @@ impl GatewayRuntime {
                 .build()
                 .map_err(|e| GatewayError::RuntimeInit(e.to_string()))?;
             let http: Arc<dyn HttpUpstream> = Arc::new(ReqwestUpstream::new()?);
-            let smb: Arc<dyn SmbOpener> = Arc::new(NtvSmbOpener);
             Ok(Self {
                 tokio,
                 http,
-                smb,
                 server: Mutex::new(None),
             })
         });

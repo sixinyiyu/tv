@@ -186,11 +186,6 @@ impl PlayMedia {
         ends_with_iso(&self.url) || ends_with_iso(&self.key)
     }
 
-    /// A file in an SMB share (`smb://`): the player reads it itself and the TV cannot, so casting always relays it through the proxy.
-    pub fn is_smb(&self) -> bool {
-        ntv_smb::SmbAddress::is_smb(&self.url)
-    }
-
     /// A DASH manifest (honors `stream_hint`, falling back to URL matching like Java's `Media.isDash`).
     pub fn is_dash(&self) -> bool {
         match self.stream_hint {
@@ -248,8 +243,6 @@ mod tests {
         )
         .unwrap();
         assert!(m.is_disc_image());
-        let m: PlayMedia = serde_json::from_str(r#"{"url":"SMB://nas/影视/a.mkv"}"#).unwrap();
-        assert!(m.is_smb() && !m.is_hls());
     }
 
     #[test]

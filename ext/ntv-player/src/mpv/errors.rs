@@ -2,7 +2,7 @@
 //!
 //! Emits the exact error code names recognized by `lib/playback-error.ts` (`ERROR_CODE_IO_*`,
 //! `ERROR_CODE_PARSING_*`, `ERROR_CODE_DECODING_*`, `ERROR_CODE_AUDIO_TRACK_*`, `ERR_PLAYER_UNAVAILABLE`),
-//! along with optional HTTP `status` and user-facing `reason` (e.g. SMB or disc errors).
+//! along with optional HTTP `status` and user-facing `reason` (e.g. disc errors).
 
 use serde_json::{Map, Value};
 
@@ -17,7 +17,7 @@ pub(crate) const MPV_ERROR_UNSUPPORTED: i32 = -18;
 /// Builds a normalized playback error payload from an optional bridge/proxy JSON diagnostic and a `libmpv` error code.
 ///
 /// Bridge diagnostics (from `StreamBridge` or `LocalMediaProxy`) take precedence when present because they preserve
-/// exact HTTP status codes, SMB reasons, and disc reasons before FFmpeg turns them into generic `MPV_ERROR_LOADING_FAILED`.
+/// exact HTTP status codes and disc reasons before FFmpeg turns them into generic `MPV_ERROR_LOADING_FAILED`.
 pub(crate) fn build_error_payload(
     bridge_error_json: Option<&str>,
     mpv_error: i32,

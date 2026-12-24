@@ -615,7 +615,7 @@ fn container_detection_covers_url_query_disposition_and_key_extensions() {
         // Extensionless signed URL falls back to media.key extension.
         (
             "https://dl.drive.example/file?sign=abc",
-            "smb://nas/Movies/Film.mkv",
+            "fid:10002.mkv",
             false,
             ("mkv", "video/x-matroska"),
         ),

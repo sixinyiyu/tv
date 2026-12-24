@@ -24,8 +24,8 @@ use crate::{
 };
 
 use super::{
-    LoopbackClient, MockHttpUpstream, MockSmbOpener, chunked_error_body, extract_proxy_paths,
-    fast_config, media_with, path_and_query, pattern_bytes, run_async, slice_body,
+    LoopbackClient, MockHttpUpstream, chunked_error_body, extract_proxy_paths, fast_config,
+    media_with, path_and_query, pattern_bytes, run_async, slice_body,
 };
 
 #[test]
@@ -71,10 +71,9 @@ fn hls_master_variants_keys_maps_byterange_bom_and_allowlist() {
         http.put_bytes(map_url, map_bytes.clone());
         http.put_bytes(seg_url, seg_bytes.clone());
 
-        let server =
-            GatewayServer::start(http.clone(), Arc::new(MockSmbOpener::new()), fast_config())
-                .await
-                .unwrap();
+        let server = GatewayServer::start(http.clone(), fast_config())
+            .await
+            .unwrap();
         let session = server
             .open(&media_with(master_url, Some(StreamHint::Hls), false))
             .unwrap();
@@ -230,9 +229,7 @@ fn hls_gateway_strips_real_site_ads_and_blocks_ad_segments_from_allowlist() {
             http.put_text(url, fixture);
         }
 
-        let server = GatewayServer::start(http, Arc::new(MockSmbOpener::new()), fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(http, fast_config()).await.unwrap();
 
         for (url, fixture, stripped_marker, blocked_ad_url) in cases {
             let session = server
@@ -317,9 +314,7 @@ fn hls_gzip_manifest_and_manifest_size_cap() {
             })
         });
 
-        let server = GatewayServer::start(http, Arc::new(MockSmbOpener::new()), fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(http, fast_config()).await.unwrap();
 
         let gz_session = server
             .open(&media_with(gz_url, Some(StreamHint::Hls), false))
@@ -433,10 +428,9 @@ fn open_range_exact_content_range_wildcard_close_and_non_range_emulation() {
             })
         });
 
-        let server =
-            GatewayServer::start(http.clone(), Arc::new(MockSmbOpener::new()), fast_config())
-                .await
-                .unwrap();
+        let server = GatewayServer::start(http.clone(), fast_config())
+            .await
+            .unwrap();
         let session = server
             .open(&media_with(m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -539,9 +533,7 @@ fn mid_body_upstream_failure_closes_cleanly_without_injecting_502() {
             })
         });
 
-        let server = GatewayServer::start(http, Arc::new(MockSmbOpener::new()), fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(http, fast_config()).await.unwrap();
         let session = server
             .open(&media_with(m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -647,9 +639,7 @@ fn retries_transient_errors_fails_fast_on_404_and_aborts_backoff_on_close() {
             Box::pin(async { Err(UpstreamError::HttpStatus(502)) })
         });
 
-        let server = GatewayServer::start(http, Arc::new(MockSmbOpener::new()), fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(http, fast_config()).await.unwrap();
         let session = server
             .open(&media_with(m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -703,9 +693,7 @@ fn retries_transient_errors_fails_fast_on_404_and_aborts_backoff_on_close() {
             retry_backoffs: vec![Duration::from_secs(5), Duration::from_secs(5)],
             ..fast_config()
         };
-        let slow_server = GatewayServer::start(slow_http, Arc::new(MockSmbOpener::new()), slow_cfg)
-            .await
-            .unwrap();
+        let slow_server = GatewayServer::start(slow_http, slow_cfg).await.unwrap();
         let slow_session = slow_server
             .open(&media_with(slow_m3u8, Some(StreamHint::Hls), false))
             .unwrap();

@@ -1,7 +1,7 @@
 //! External subtitles attached to episodes ([`super::Episode`]) and resolved URLs ([`super::Resolved`]).
 //!
-//! A plugin writes `subtitles: [{ url, name?, language?, format? }]`: URLs may only be `http(s)`
-//! or `smb` (sidecar subtitles in an SMB share). When `format` is omitted it is inferred from the
+//! A plugin writes `subtitles: [{ url, name?, language?, format? }]`: URLs may only be `http(s)`.
+//! When `format` is omitted it is inferred from the
 //! URL path extension; entries with an unrecognized format are dropped individually because the
 //! player cannot parse them. Subtitles are fetched with the episode's request headers so site
 //! `Referer`/`Cookie` headers still apply.
@@ -333,8 +333,8 @@ mod tests {
             { "url": "https://a.com/movie.chs.sub?token=1" },
             { "url": "https://a.com/movie.chs.IDX?token=2", "lang": "zh-Hans" },
             { "url": "https://a.com/movie.eng.sub", "lang": "en" },
-            { "url": "smb://nas/movies/film.idx" },
-            { "url": "smb://nas/movies/film.sub" },
+            { "url": "https://nas.local/movies/film.idx" },
+            { "url": "https://nas.local/movies/film.sub" },
         ]));
         let urls: Vec<_> = s.iter().map(|sub| (sub.url.as_str(), sub.format)).collect();
         assert_eq!(
@@ -342,7 +342,7 @@ mod tests {
             [
                 ("https://a.com/movie.chs.IDX?token=2", SubtitleFormat::Idx),
                 ("https://a.com/movie.eng.sub", SubtitleFormat::Sub),
-                ("smb://nas/movies/film.idx", SubtitleFormat::Idx),
+                ("https://nas.local/movies/film.idx", SubtitleFormat::Idx),
             ]
         );
     }
@@ -357,13 +357,13 @@ mod tests {
             { "name": "没有地址" },
             "https://a.com/2.srt",
             { "url": "https://a.com/3.srt", "name": 3 },
-            { "url": "smb://nas/影视/片.chs.srt" },
+            { "url": "https://nas.local/影视/片.chs.srt" },
         ]));
         assert_eq!(s.len(), 2);
         assert_eq!(s[0].name.as_deref(), Some("3"));
         assert_eq!(
             (s[1].url.as_str(), s[1].format),
-            ("smb://nas/影视/片.chs.srt", SubtitleFormat::Srt)
+            ("https://nas.local/影视/片.chs.srt", SubtitleFormat::Srt)
         );
         assert!(list(json!("https://a.com/1.srt")).is_empty());
     }

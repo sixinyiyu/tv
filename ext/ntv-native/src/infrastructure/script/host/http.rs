@@ -277,7 +277,7 @@ pub fn allowed_url(url: &str, allowed_hosts: &[String]) -> Option<String> {
 }
 
 /// Checks whether a lowercase host matches any pattern (`*`, `*.example.com`, or exact/subdomain).
-/// Shared by `http` and `smb`; a trailing FQDN dot means the same host.
+/// A trailing FQDN dot means the same host.
 pub(super) fn host_allowed(host: &str, allowed_hosts: &[String]) -> bool {
     let host = host.trim_end_matches('.');
     allowed_hosts.iter().any(|allowed| {

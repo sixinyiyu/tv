@@ -1,6 +1,6 @@
 //! One directory level -> recognized works (movies, series, season folders, Blu-ray/DVD discs),
 //! subdirectories to descend into, paired sidecar subtitles, and paired sidecar cover images
-//! (shared by WebDAV, SMB, and drives).
+//! (shared by WebDAV and drives).
 //!
 //! Heuristic invariants:
 //! - A directory containing a `BDMV` or `VIDEO_TS` folder is a single disc work (plugin locates

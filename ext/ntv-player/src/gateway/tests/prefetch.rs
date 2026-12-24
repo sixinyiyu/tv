@@ -21,8 +21,8 @@ use crate::{
 };
 
 use super::{
-    LoopbackClient, MockHttpUpstream, MockSmbOpener, extract_proxy_paths, fast_config, media_with,
-    path_and_query, pattern_bytes, run_async, slice_body, wait_until,
+    LoopbackClient, MockHttpUpstream, extract_proxy_paths, fast_config, media_with, path_and_query,
+    pattern_bytes, run_async, slice_body, wait_until,
 };
 
 #[test]
@@ -45,10 +45,9 @@ fn vod_hls_ahead_prefetch_coalesces_evicts_and_respects_caps() {
         let m3u8 = "https://cdn.example/vod6/index.m3u8";
         http.put_text(m3u8, &pl_text);
 
-        let server =
-            GatewayServer::start(http.clone(), Arc::new(MockSmbOpener::new()), fast_config())
-                .await
-                .unwrap();
+        let server = GatewayServer::start(http.clone(), fast_config())
+            .await
+            .unwrap();
         let session = server
             .open(&media_with(m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -177,10 +176,9 @@ fn vod_prefetch_coalesces_in_flight_and_skips_live_byterange_zero_and_oversized(
             })
         });
 
-        let server =
-            GatewayServer::start(http.clone(), Arc::new(MockSmbOpener::new()), fast_config())
-                .await
-                .unwrap();
+        let server = GatewayServer::start(http.clone(), fast_config())
+            .await
+            .unwrap();
         let session = server
             .open(&media_with(m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -243,13 +241,9 @@ fn vod_prefetch_coalesces_in_flight_and_skips_live_byterange_zero_and_oversized(
             })
         });
 
-        let cap_server = GatewayServer::start(
-            cap_http.clone(),
-            Arc::new(MockSmbOpener::new()),
-            fast_config(),
-        )
-        .await
-        .unwrap();
+        let cap_server = GatewayServer::start(cap_http.clone(), fast_config())
+            .await
+            .unwrap();
         let cap_session = cap_server
             .open(&media_with(cap_m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -320,13 +314,9 @@ fn vod_prefetch_coalesces_in_flight_and_skips_live_byterange_zero_and_oversized(
                 })
             })
         });
-        let zero_server = GatewayServer::start(
-            zero_http.clone(),
-            Arc::new(MockSmbOpener::new()),
-            fast_config(),
-        )
-        .await
-        .unwrap();
+        let zero_server = GatewayServer::start(zero_http.clone(), fast_config())
+            .await
+            .unwrap();
         let zero_session = zero_server
             .open(&media_with(zero_m3u8, Some(StreamHint::Hls), false))
             .unwrap();
@@ -358,13 +348,9 @@ fn vod_prefetch_coalesces_in_flight_and_skips_live_byterange_zero_and_oversized(
         );
         br_http.put_bytes(br_a, small.clone());
         br_http.put_bytes(br_b, small);
-        let br_server = GatewayServer::start(
-            br_http.clone(),
-            Arc::new(MockSmbOpener::new()),
-            fast_config(),
-        )
-        .await
-        .unwrap();
+        let br_server = GatewayServer::start(br_http.clone(), fast_config())
+            .await
+            .unwrap();
         let br_session = br_server
             .open(&media_with(br_m3u8, Some(StreamHint::Hls), false))
             .unwrap();

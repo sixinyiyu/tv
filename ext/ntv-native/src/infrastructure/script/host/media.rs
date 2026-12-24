@@ -1,5 +1,5 @@
 //! Global `media`: exposes [`crate::domain::naming::parse_name`] and [`crate::domain::naming::classify`]
-//! to storage plugins (WebDAV, SMB, cloud drives).
+//! to storage plugins (WebDAV, cloud drives).
 
 use rquickjs::{Atom, Coerced, Ctx, Function, Object, Type, Value as JsValue};
 

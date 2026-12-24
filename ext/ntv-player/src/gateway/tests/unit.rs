@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use ntv_smb::{Kind, SmbError};
 use url::Url;
 
 use crate::{
@@ -213,7 +212,7 @@ fn http_proto_query_decoding_sanitization_and_overrides() {
         Some("https://cdn.a/v.ts".to_owned())
     );
     assert_eq!(
-        sanitize_url_filename("smb://nas/share/dir/电影 01.mkv?x=1"),
+        sanitize_url_filename("https://nas.example/share/dir/电影 01.mkv?x=1"),
         "%E7%94%B5%E5%BD%B1%2001.mkv"
     );
     assert_eq!(sanitize_url_filename("https://a.com/.."), "stream.bin");
@@ -275,24 +274,9 @@ fn error_classification_matches_mpv_error_contract() {
     assert_eq!(payload["code"], "ERROR_CODE_IO_BAD_HTTP_STATUS");
     assert_eq!(payload["status"], 403);
 
-    let smb_err = UpstreamError::Smb(SmbError::Login);
-    assert!(!smb_err.is_transient());
-    assert_eq!(smb_err.loopback_http_status().0, 403);
-    let smb_json = smb_err.to_error_json().unwrap();
-    let smb_payload = build_error_payload(
-        Some(&smb_json),
-        MPV_ERROR_LOADING_FAILED,
-        "loading failed",
-        None,
-    );
-    assert_eq!(smb_payload["code"], "ERROR_CODE_IO_UNSPECIFIED");
-    assert!(!smb_payload["reason"].as_str().unwrap().is_empty());
-
     assert!(UpstreamError::HttpStatus(503).is_transient());
     assert!(!UpstreamError::HttpStatus(404).is_transient());
     assert!(UpstreamError::Timeout("t".into()).is_transient());
-    assert!(UpstreamError::Smb(SmbError::Network("drop".into())).is_transient());
-    assert!(!UpstreamError::Smb(SmbError::WrongKind(Kind::Directory)).is_transient());
     assert_eq!(UpstreamError::Cancelled.to_error_json(), None);
 }
 
@@ -309,12 +293,6 @@ fn needs_gateway_and_offline_validation() {
         ..Default::default()
     };
     assert!(needs_gateway(&dash));
-
-    let smb = PlayMedia {
-        url: "smb://nas/movies/a.mkv".into(),
-        ..Default::default()
-    };
-    assert!(needs_gateway(&smb));
 
     let plain = PlayMedia {
         url: "https://cdn.example/movie.mkv".into(),
@@ -339,7 +317,7 @@ fn needs_gateway_and_offline_validation() {
     ));
     assert!(matches!(
         open(&PlayMedia {
-            url: "smb://user:pass@nas/share/a.mkv".into(),
+            url: "ftp://user:pass@nas/share/a.mkv".into(),
             ..Default::default()
         }),
         Err(GatewayError::InvalidMedia(_))

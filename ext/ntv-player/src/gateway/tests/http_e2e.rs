@@ -22,8 +22,7 @@ use crate::{
 };
 
 use super::{
-    LoopbackClient, MockSmbFile, MockSmbOpener, extract_proxy_paths, fast_config, path_and_query,
-    pattern_bytes, run_async,
+    LoopbackClient, extract_proxy_paths, fast_config, path_and_query, pattern_bytes, run_async,
 };
 
 #[derive(Clone)]
@@ -155,9 +154,7 @@ fn real_http_forwards_headers_strips_credentials_across_origin_redirect_and_keep
         let (addr_a, cap_a) = spawn_origin(routes_a).await;
 
         let upstream = Arc::new(ReqwestUpstream::new_no_proxy().unwrap());
-        let server = GatewayServer::start(upstream, Arc::new(MockSmbOpener::new()), fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(upstream, fast_config()).await.unwrap();
 
         let media = PlayMedia {
             url: format!("http://{addr_a}/play.m3u8"),
@@ -299,9 +296,6 @@ fn progressive_relay_transport_probe_subtitle_fetch_and_clean_shutdown() {
         let (addr, cap) = spawn_origin(routes).await;
 
         let upstream = Arc::new(ReqwestUpstream::new_no_proxy().unwrap());
-        let smb = Arc::new(MockSmbOpener::new());
-        let smb_sub = MockSmbFile::new(sub_srt.clone());
-        smb.put_handler("nas/subs/ep1.srt", move |_| Ok(smb_sub.clone_handle()));
 
         // 1. Transport probing sniffs extensionless HLS, DASH, and MP4 accurately.
         let empty = BTreeMap::new();
@@ -342,10 +336,9 @@ fn progressive_relay_transport_probe_subtitle_fetch_and_clean_shutdown() {
             Some(DEFAULT_USER_AGENT)
         );
 
-        // 2. External subtitle fetch works for both HTTP and SMB and enforces max_bytes cap.
+        // 2. External subtitle fetch works over HTTP and enforces max_bytes cap.
         let (ct, got_http) = fetch_subtitle_async(
             upstream.as_ref(),
-            smb.clone(),
             &format!("http://{addr}/sub.srt"),
             &empty,
             1024,
@@ -357,7 +350,6 @@ fn progressive_relay_transport_probe_subtitle_fetch_and_clean_shutdown() {
         assert!(
             fetch_subtitle_async(
                 upstream.as_ref(),
-                smb.clone(),
                 &format!("http://{addr}/sub.srt"),
                 &empty,
                 8,
@@ -366,33 +358,8 @@ fn progressive_relay_transport_probe_subtitle_fetch_and_clean_shutdown() {
             .is_err()
         );
 
-        let (smb_ct, got_smb) = fetch_subtitle_async(
-            upstream.as_ref(),
-            smb.clone(),
-            "smb://nas/subs/ep1.srt",
-            &empty,
-            1024,
-        )
-        .await
-        .unwrap();
-        assert_eq!(smb_ct, None);
-        assert_eq!(got_smb, sub_srt);
-        assert!(
-            fetch_subtitle_async(
-                upstream.as_ref(),
-                smb.clone(),
-                "smb://nas/subs/ep1.srt",
-                &empty,
-                8
-            )
-            .await
-            .is_err()
-        );
-
         // 3. Progressive HTTP relay session serves bytes + response_headers overrides.
-        let server = GatewayServer::start(upstream, smb, fast_config())
-            .await
-            .unwrap();
+        let server = GatewayServer::start(upstream, fast_config()).await.unwrap();
         let prog_media = PlayMedia {
             url: format!("http://{addr}/movie.mp4"),
             response_headers: Some(BTreeMap::from([(

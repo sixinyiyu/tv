@@ -12,7 +12,6 @@ pub(crate) static TEXTS: LazyLock<Texts> = LazyLock::new(|| {
         include_str!("../../../locales/disc.json"),
         include_str!("../../../locales/downloads.json"),
         include_str!("../../../locales/notice.json"),
-        include_str!("../../../locales/smb.json"),
         include_str!("../../../locales/update.json"),
     ])
 });

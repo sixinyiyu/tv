@@ -133,6 +133,7 @@ const METHODS = {
   source: { needed: ["search", "detail"], optional: ["validate", "resolve", "browse"] },
   resolver: { needed: ["resolve"], optional: [] },
   theme: { needed: ["get"], optional: [] },
+  live: { needed: ["channels"], optional: [] },
 };
 
 /**

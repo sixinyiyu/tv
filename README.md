@@ -4,6 +4,10 @@
 
 > 本仓库为精简骨架分支：原项目的大量业务页面、组件、文档与 CI 流水线已移除，仅保留骨架代码、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 等运行与构建所需内容。
 
+## 项目文档
+
+- [精选目录首页 JSON 格式（letv.curated/v1）](docs/curated-catalog.md)
+
 ---
 
 ## 1. 骨架结构

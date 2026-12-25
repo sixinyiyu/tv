@@ -10,7 +10,7 @@ import { CliError } from "./util.mjs";
 export const API_VERSION = 2;
 
 /** The extension points a plugin can provide (`@provides`). */
-export const CAPABILITIES = ["catalog", "source", "resolver", "theme"];
+export const CAPABILITIES = ["catalog", "source", "resolver", "theme", "live"];
 
 const KINDS = ["text", "secret", "url", "bool", "select"];
 const TEXTUAL = ["text", "secret", "url"];
@@ -161,7 +161,9 @@ function finish(d) {
   }
   if (d.provides.length === 0) invalid("No @provides (catalog, source, resolver or theme)");
   if (d.imageReferer && !/^https?:\/\//.test(d.imageReferer)) invalid("@imageReferer should be an http(s) address");
-  if (d.fields.length > 0 && !d.provides.includes("source")) invalid("@field is only for plugins providing source");
+  if (d.fields.length > 0 && !d.provides.includes("source") && !d.provides.includes("live")) {
+    invalid("@field is only for plugins providing source or live");
+  }
   if (d.provides.includes("resolver") && d.matches.length === 0) {
     invalid("A plugin providing resolver declares the addresses it resolves with @match");
   }

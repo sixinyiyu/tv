@@ -31,6 +31,10 @@ declare namespace NTV {
   interface Catalog {
     /** The home page's sections. They only describe the arrangement and must not go online: `list` fetches the entries on demand. */
     home?(): MaybePromise<Section[]>;
+    /** Top-navigation channels this plugin declares. Omit to use the host's defaults. */
+    channels?(): MaybePromise<Channel[]>;
+    /** A declarative page (channel / topic / campaign); `options` carries `{ chip?, sort? }`. */
+    page?(id: string, options?: Record<string, string>): MaybePromise<CatalogPage | null>;
     /** Page `page` of a ranking (starting at 1). */
     list?(id: string, page: number): MaybePromise<Page<Media>>;
     /** A detail; `null` when the entry is not there. */
@@ -135,11 +139,71 @@ declare namespace NTV {
     text?: string | null;
   }
 
-  /** A category tile: a tap opens the ranking `list`. */
+  /** A category tile: a tap opens the ranking `list` or the declarative `page`. */
   interface Tile {
     title: string;
     icon?: Loose<IconName> | null;
-    list: Id;
+    list?: Id | null;
+    /** Id of a `catalog.page()` page opened instead of a list. */
+    page?: string | null;
+  }
+
+  /** A top-navigation channel declared by a catalog plugin. */
+  interface Channel {
+    id: string;
+    title: string;
+    icon?: Loose<IconName> | null;
+    order?: number | null;
+    /** Simple channel: opens `list(id, page)`. */
+    list?: string | null;
+    /** Complex channel: opens `page(page, options)`. */
+    page?: string | null;
+  }
+
+  /** A filter chip of a topic/channel page; each chip names the `list` to show. */
+  interface PageChip {
+    id: string;
+    title: string;
+    list?: string | null;
+    default?: boolean | null;
+  }
+
+  interface PageSort {
+    id: string;
+    title: string;
+    default?: boolean | null;
+  }
+
+  interface PageAction {
+    id: string;
+    label: string;
+    primary?: boolean | null;
+    url?: string | null;
+    page?: string | null;
+  }
+
+  interface PageBenefit {
+    icon?: Loose<IconName> | null;
+    title: string;
+    description?: string | null;
+  }
+
+  /** A declarative page (channel / topic / campaign) returned by `catalog.page(id, options)`. */
+  interface CatalogPage {
+    id: string;
+    template: "channel" | "topic" | "campaign";
+    title: string;
+    subtitle?: string | null;
+    description?: string | null;
+    backdrop?: string | null;
+    poster?: string | null;
+    chips?: PageChip[] | null;
+    sorts?: PageSort[] | null;
+    countdownEnd?: number | null;
+    actions?: PageAction[] | null;
+    benefits?: PageBenefit[] | null;
+    sections?: Section[] | null;
+    text?: string | null;
   }
 
   /** One row of the facts card. */

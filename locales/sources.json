@@ -71,5 +71,61 @@
   "sources.delete": {
     "en": "Delete the playback source",
     "zh": "删除播放源"
+  },
+  "sources.title": {
+    "en": "Playback sources",
+    "zh": "播放源"
+  },
+  "sources.add": {
+    "en": "Add playback source",
+    "zh": "添加播放源"
+  },
+  "sources.config_hint": {
+    "en": "Fill in this plugin's instance config; it is saved after the connection test passes",
+    "zh": "填写该插件的实例配置，测试连接通过后保存"
+  },
+  "sources.test_failed": {
+    "en": "Connection test failed: %{reason}",
+    "zh": "连接测试失败：%{reason}"
+  },
+  "sources.tvbox_title": {
+    "en": "Import TVBox config",
+    "zh": "导入 TVBox 配置"
+  },
+  "sources.tvbox_hint": {
+    "en": "Single-store or multi-store JSON/JSONC. Only type 0/1 MacCMS sites are imported as Apple CMS sources; type 3 spiders are skipped.",
+    "zh": "支持单仓/多仓 JSON/JSONC。只导入 type 0/1 的苹果 CMS 站点为播放源，type 3 爬虫会跳过。"
+  },
+  "sources.tvbox_placeholder": {
+    "en": "TVBox config URL",
+    "zh": "TVBox 配置地址"
+  },
+  "sources.tvbox_import": {
+    "en": "Import",
+    "zh": "导入"
+  },
+  "sources.tvbox_importing": {
+    "en": "Importing",
+    "zh": "正在导入"
+  },
+  "sources.tvbox_need_url": {
+    "en": "Enter a TVBox config URL",
+    "zh": "请填写 TVBox 配置地址"
+  },
+  "sources.tvbox_failed": {
+    "en": "Import failed: %{reason}",
+    "zh": "导入失败：%{reason}"
+  },
+  "sources.tvbox_result": {
+    "en": "Import finished: %{added} added, %{duplicates} duplicates skipped, %{failed} failed, %{skipped} type 3/unsupported skipped",
+    "zh": "导入完成：新增 %{added} 个，跳过重复 %{duplicates} 个，失败 %{failed} 个，忽略 type 3/不支持 %{skipped} 个"
+  },
+  "sources.tvbox_store_failures": {
+    "en": "%{count} sub-config(s) failed to load",
+    "zh": "%{count} 个子配置加载失败"
+  },
+  "sources.tvbox_failed_names": {
+    "en": "Failed: %{names}…",
+    "zh": "失败：%{names}…"
   }
 }

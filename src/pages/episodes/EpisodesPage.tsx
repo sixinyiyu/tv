@@ -1,0 +1,274 @@
+// 分集页: matches the media against every configured playback source (Sources.search → Sources.detail),
+// lists the source lines and their episodes, and starts playback from the selected episode.
+import { computed, Image, resource, Scroll, signal, Text, View } from "nsh";
+import type { Episode, Media, PlayLine, SourceItem } from "ntv-native";
+import {
+  Button,
+  Centered,
+  Empty,
+  formFactor,
+  GAP,
+  gutterX,
+  Page,
+  Pressable,
+  Spinner,
+} from "../../components/ui";
+import { t, uiLanguage } from "../../core/i18n";
+import { errorMessage } from "../../core/lib";
+import { startPlayback, type PlayItem } from "../../core/playback/session";
+import { detailSource, listPlugins, loadMediaDetail, searchSource, type PluginInfo } from "../../core/plugins";
+import { playbackSources, type PlaybackSourceRecord } from "../../core/sources";
+import { openSettingsSection } from "../../core/prefs";
+import { nav, type EpisodesRoute } from "../../router";
+
+interface EpisodeMatch {
+  source: PlaybackSourceRecord;
+  plugin: PluginInfo;
+  item: SourceItem;
+  lines: PlayLine[];
+}
+
+interface LineChoice {
+  match: EpisodeMatch;
+  line: PlayLine;
+}
+
+function episodeWidth(): number {
+  switch (formFactor()) {
+    case "tv":
+      return 270;
+    case "desktop":
+      return 230;
+    case "tablet":
+      return 238;
+    default:
+      return 160;
+  }
+}
+
+function normalizeTitle(title: string): string {
+  return title.replace(/\s+/g, "").toLowerCase();
+}
+
+export function EpisodesPage(props: { route: EpisodesRoute }) {
+  const catalog = computed(() => {
+    const language = uiLanguage();
+    return listPlugins(language).find((plugin) => plugin.id === props.route.pluginId) ?? null;
+  });
+
+  const detail = resource(
+    () => {
+      const info = catalog();
+      return info ? { info, id: props.route.mediaId } : null;
+    },
+    (input, info) => (input ? loadMediaDetail(input.info, input.id, info.signal) : Promise.resolve(null)),
+  );
+
+  const matchSource = computed(() => ({
+    title: props.route.title,
+    sources: playbackSources(),
+    language: uiLanguage(),
+  }));
+
+  const matches = resource(
+    matchSource,
+    async (input, info) => {
+      if (input.sources.length === 0) return [] as EpisodeMatch[];
+      const plugins = listPlugins(input.language);
+      const results = await Promise.all(
+        input.sources.map(async (source): Promise<EpisodeMatch | null> => {
+          const plugin = plugins.find((item) => item.id === source.pluginId);
+          if (!plugin) return null;
+          try {
+            const page = await searchSource(plugin, source.config, input.title, 1, info.signal);
+            const wanted = normalizeTitle(input.title);
+            const item = page.items.find((entry) => normalizeTitle(entry.title) === wanted) ?? page.items[0];
+            if (!item) return null;
+            const detailData = await detailSource(plugin, source.config, item.id, info.signal);
+            if (!detailData || detailData.lines.length === 0) return null;
+            return { source, plugin, item, lines: detailData.lines };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      return results.filter((match): match is EpisodeMatch => match !== null);
+    },
+  );
+
+  const lineIndex = signal(0);
+  const choices = computed<LineChoice[]>(() =>
+    (matches() ?? []).flatMap((match) => match.lines.map((line) => ({ match, line }))),
+  );
+  const activeLine = computed<LineChoice | null>(() => {
+    const list = choices();
+    if (list.length === 0) return null;
+    return list[Math.min(Math.max(0, lineIndex()), list.length - 1)] ?? null;
+  });
+
+  const media = (): Media =>
+    detail()?.media ?? { id: props.route.mediaId, kind: "movie", title: props.route.title };
+
+  const goSources = () => {
+    nav.pop();
+    openSettingsSection("sources");
+  };
+
+  const play = (episodeIndex: number) => {
+    const choice = activeLine();
+    if (!choice) return;
+    const episodes: Episode[] = choice.line.episodes;
+    const items: PlayItem[] = episodes.map((episode) => ({
+      sourceId: choice.match.source.id,
+      pluginId: choice.match.source.pluginId,
+      sourceName: choice.match.source.name,
+      lineName: choice.line.name,
+      episodeName: episode.name,
+      episodeUrl: episode.url,
+      resolve: episode.resolve,
+      key: episode.key ?? null,
+      connections: episode.connections,
+      subtitles: episode.subtitles,
+      headers: episode.headers,
+    }));
+    startPlayback({
+      title: props.route.title,
+      mediaId: props.route.mediaId,
+      pluginId: props.route.pluginId,
+      media: media(),
+      items,
+      index: episodeIndex,
+    });
+    nav.openPlayer();
+  };
+
+  const retry = () => matches.refetch();
+  const poster = () => (detail()?.media.poster ?? null);
+  const backdrop = () => (detail()?.media.backdrop ?? detail()?.media.poster ?? null);
+
+  return (
+    <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
+      <Scroll class="flex-1">
+        <View class={`flex-1 ${GAP.section} py-4`}>
+          {/* header */}
+          <View class={`flex-row items-center gap-4 ${gutterX()}`}>
+            <If when={poster()}>
+              {(src) => (
+                <View class="w-[96px] h-[132px] shrink-0 overflow-hidden rounded-(--radius) bg-secondary">
+                  <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.route.title} />
+                </View>
+              )}
+            </If>
+            <View class="min-w-0 flex-1 flex-col gap-1">
+              <Text class="text-[30px] font-bold text-foreground line-clamp-1">{props.route.title}</Text>
+              <If when={detail() !== null && detail() !== undefined}>
+                {() => {
+                  const d = () => detail()!;
+                  return (
+                    <Text class="text-[13px] text-muted-foreground line-clamp-1">
+                      {[d().media.year ?? "", ...d().genres, ...d().countries].filter(Boolean).join(" · ")}
+                    </Text>
+                  );
+                }}
+              </If>
+            </View>
+          </View>
+
+          <If when={playbackSources().length === 0}>
+            <Empty icon="server" title={t("episodes.no_sources")}>
+              <Button label={t("episodes.add_source")} icon="plus" variant="secondary" onPress={goSources} />
+            </Empty>
+          </If>
+
+          <If when={playbackSources().length > 0}>
+            <If when={matches.loading() && (matches() ?? []).length === 0}>
+              <Centered>
+                <View class="items-center gap-3">
+                  <Spinner size="md" tone="muted" />
+                  <Text class="text-[15px] text-muted-foreground">{t("episodes.loading")}</Text>
+                </View>
+              </Centered>
+            </If>
+
+            <If when={matches.error() !== undefined && (matches() ?? []).length === 0}>
+              <Empty icon="alert" title={t("common.load_failed")} description={errorMessage(matches.error())}>
+                <Button label={t("common.retry")} variant="secondary" onPress={retry} />
+              </Empty>
+            </If>
+
+            <If when={!matches.loading() && matches.error() === undefined && (matches() ?? []).length === 0}>
+              <Empty icon="film" title={t("episodes.no_match", { title: props.route.title })}>
+                <Button label={t("episodes.add_source")} icon="plus" variant="secondary" onPress={goSources} />
+              </Empty>
+            </If>
+
+            <If when={choices().length > 0}>
+              {/* line selector */}
+              <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
+                <Text class="text-[13px] font-semibold text-muted-foreground">{t("episodes.lines")}</Text>
+                <View class="flex-row flex-wrap items-center gap-2">
+                  <Each of={choices()} key={(choice, index) => `${choice.match.source.id}:${index}`}>
+                    {(choice, index) => (
+                      <Button
+                        label={`${choice().match.source.name} · ${choice().line.name}`}
+                        size="sm"
+                        variant={index() === Math.min(lineIndex(), choices().length - 1) ? "primary" : "secondary"}
+                        onPress={() => lineIndex.set(index())}
+                      />
+                    )}
+                  </Each>
+                </View>
+              </View>
+
+              {/* episodes grid */}
+              <If when={activeLine() !== null}>
+                {() => {
+                  const episodes = () => activeLine()?.line.episodes ?? [];
+                  const w = () => episodeWidth();
+                  return (
+                    <View class={`flex-row flex-wrap ${GAP.element} ${gutterX()}`}>
+                      <Each of={episodes()} key={(episode, index) => `${index}:${episode.url}`}>
+                        {(episode, index) => (
+                          <Pressable
+                            onPress={() => episode().playable !== false && play(index())}
+                            accessibilityLabel={episode().name}
+                            class="rounded-(--radius)"
+                          >
+                            <View class="flex-col gap-1" style={{ width: w() }}>
+                              <View
+                                class="relative overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
+                                style={{ width: w(), height: Math.round((w() * 9) / 16) }}
+                              >
+                                <If when={backdrop()}>
+                                  {(src) => (
+                                    <Image
+                                      src={src()}
+                                      style={{ objectFit: "cover" }}
+                                      class="absolute inset-0 w-full h-full"
+                                    />
+                                  )}
+                                </If>
+                                <View
+                                  class="absolute inset-0"
+                                  style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.7) 100%)" }}
+                                />
+                                <Text class="absolute left-2 bottom-1 text-[28px] font-bold text-foreground">
+                                  {String(index() + 1).padStart(2, "0")}
+                                </Text>
+                              </View>
+                              <Text class="text-[14px] font-medium text-foreground line-clamp-1">{episode().name}</Text>
+                            </View>
+                          </Pressable>
+                        )}
+                      </Each>
+                    </View>
+                  );
+                }}
+              </If>
+            </If>
+          </If>
+        </View>
+      </Scroll>
+    </Page>
+  );
+}

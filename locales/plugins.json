@@ -221,12 +221,12 @@
     "zh": "插件地址应以 http:// 或 https:// 开头"
   },
   "plugins.too_large": {
-    "en": "The file is too large to be an NTV plugin",
-    "zh": "文件过大，不像是 NTV 插件"
+    "en": "The file is too large to be a LeTV plugin",
+    "zh": "文件过大，不像是 LeTV 插件"
   },
   "plugins.invalid": {
-    "en": "Not a valid NTV plugin: %{reason}",
-    "zh": "不是有效的 NTV 插件：%{reason}"
+    "en": "Not a valid LeTV plugin: %{reason}",
+    "zh": "不是有效的 LeTV 插件：%{reason}"
   },
   "plugins.url_subscribed": {
     "en": "This address is already subscribed",
@@ -303,5 +303,49 @@
   "plugins.count.other": {
     "en": "%{count} plugins",
     "zh": "%{count} 个"
+  },
+  "plugins.title": {
+    "en": "Plugins",
+    "zh": "插件"
+  },
+  "plugins.section.installed": {
+    "en": "Installed plugins",
+    "zh": "已安装插件"
+  },
+  "plugins.section.home": {
+    "en": "Home source",
+    "zh": "首页来源"
+  },
+  "plugins.home.none": {
+    "en": "No media library plugin available",
+    "zh": "没有可用的媒体库插件"
+  },
+  "plugins.home.hint": {
+    "en": "The home page comes from the chosen media library plugin",
+    "zh": "首页内容来自所选的媒体库插件"
+  },
+  "plugins.repo.add": {
+    "en": "Add repository",
+    "zh": "添加仓库"
+  },
+  "plugins.repo.url_placeholder": {
+    "en": "Plugin repository address (index.json)",
+    "zh": "插件仓库地址（index.json）"
+  },
+  "plugins.repo.duplicate": {
+    "en": "This repository is already added",
+    "zh": "这个仓库已经添加过了"
+  },
+  "plugins.install_failed": {
+    "en": "Install failed: %{reason}",
+    "zh": "安装失败：%{reason}"
+  },
+  "plugins.config.title": {
+    "en": "Plugin settings",
+    "zh": "插件配置"
+  },
+  "plugins.subtitle": {
+    "en": "Home source, installed plugins and plugin repositories",
+    "zh": "管理首页来源、已安装插件与插件仓库"
   }
 }

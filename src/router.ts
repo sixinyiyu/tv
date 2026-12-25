@@ -1,6 +1,45 @@
 import { createNavStack } from "nsh/base";
 
-export type Route = { name: "main" } | { name: "settings" };
+/** A catalog plugin's list page (all items of a home row or category tile). */
+export type CatalogListRoute = {
+  name: "catalog-list";
+  pluginId: string;
+  listId: string;
+  title: string;
+};
+
+/** A declarative catalog page (Catalog.page: channel / topic / campaign). */
+export type CatalogPageRoute = {
+  name: "catalog-page";
+  pluginId: string;
+  pageId: string;
+  title: string;
+};
+
+/** A media detail page (Catalog.detail). */
+export type DetailRoute = {
+  name: "detail";
+  pluginId: string;
+  mediaId: string;
+  title: string;
+};
+
+/** A media's episode picker (playback sources + episodes). */
+export type EpisodesRoute = {
+  name: "episodes";
+  pluginId: string;
+  mediaId: string;
+  title: string;
+};
+
+export type Route =
+  | { name: "main" }
+  | CatalogListRoute
+  | CatalogPageRoute
+  | DetailRoute
+  | EpisodesRoute
+  | { name: "player" }
+  | { name: "playlist" };
 
 export const rootStack = createNavStack<Route>([{ name: "main" }]);
 
@@ -13,5 +52,23 @@ export const nav = {
   },
   replace(route: Route) {
     rootStack.replace(route);
+  },
+  openCatalogList(pluginId: string, listId: string, title: string) {
+    rootStack.push({ name: "catalog-list", pluginId, listId, title });
+  },
+  openCatalogPage(pluginId: string, pageId: string, title: string) {
+    rootStack.push({ name: "catalog-page", pluginId, pageId, title });
+  },
+  openDetail(pluginId: string, mediaId: string, title: string) {
+    rootStack.push({ name: "detail", pluginId, mediaId, title });
+  },
+  openEpisodes(pluginId: string, mediaId: string, title: string) {
+    rootStack.push({ name: "episodes", pluginId, mediaId, title });
+  },
+  openPlayer() {
+    rootStack.push({ name: "player" });
+  },
+  openPlaylist() {
+    rootStack.push({ name: "playlist" });
   },
 };

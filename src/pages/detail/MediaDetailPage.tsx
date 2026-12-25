@@ -1,0 +1,361 @@
+// 播放详情 page (Catalog.detail): full-bleed backdrop, poster, title/tags/overview, play/episodes/favorite
+// actions, facts, cast, stills, extra sections and related titles from Catalog.related().
+import { computed, Image, resource, Scroll, Text, View } from "nsh";
+import type { Media, Person } from "ntv-native";
+import { MediaPoster } from "../../components/MediaPoster";
+import { SectionView } from "../../components";
+import {
+  Button,
+  Card,
+  Centered,
+  Empty,
+  formFactor,
+  GAP,
+  gutterX,
+  Page,
+  Pressable,
+  Spinner,
+} from "../../components/ui";
+import { t, uiLanguage } from "../../core/i18n";
+import { errorMessage } from "../../core/lib";
+import { isFavorite, toggleFavorite } from "../../core/library/favorites";
+import { listPlugins, loadMediaDetail, loadRelated } from "../../core/plugins";
+import { nav, type DetailRoute } from "../../router";
+
+function bannerHeight(): number {
+  switch (formFactor()) {
+    case "tv":
+      return 400;
+    case "desktop":
+      return 320;
+    case "tablet":
+      return 300;
+    default:
+      return 220;
+  }
+}
+
+function posterBox(): { w: number; h: number } {
+  switch (formFactor()) {
+    case "tv":
+      return { w: 200, h: 280 };
+    case "desktop":
+      return { w: 170, h: 240 };
+    case "tablet":
+      return { w: 160, h: 224 };
+    default:
+      return { w: 104, h: 146 };
+  }
+}
+
+function titleSize(): number {
+  switch (formFactor()) {
+    case "tv":
+      return 46;
+    case "desktop":
+      return 36;
+    case "tablet":
+      return 32;
+    default:
+      return 24;
+  }
+}
+
+function CastCard(props: { person: Person }) {
+  const size = () => (formFactor() === "phone" ? 56 : 72);
+  return (
+    <View class="items-center gap-1" style={{ width: formFactor() === "phone" ? 78 : 96 }}>
+      <View
+        class="overflow-hidden items-center justify-center rounded-full bg-secondary"
+        style={{ width: size(), height: size() }}
+      >
+        <If when={props.person.avatar ?? null}>
+          {(src) => (
+            <Image
+              src={src()}
+              style={{ objectFit: "cover" }}
+              class="w-full h-full"
+              accessibilityLabel={props.person.name}
+            />
+          )}
+        </If>
+      </View>
+      <Text class="text-[13px] font-medium text-foreground text-center line-clamp-2">{props.person.name}</Text>
+      <If when={props.person.role ?? null}>
+        {(role) => <Text class="text-[12px] text-muted-foreground text-center line-clamp-1">{role()}</Text>}
+      </If>
+    </View>
+  );
+}
+
+export function MediaDetailPage(props: { route: DetailRoute }) {
+  const plugin = computed(() => {
+    const language = uiLanguage();
+    return listPlugins(language).find((item) => item.id === props.route.pluginId) ?? null;
+  });
+
+  const detail = resource(
+    () => {
+      const info = plugin();
+      return info ? { info, id: props.route.mediaId } : null;
+    },
+    (input, info) => (input ? loadMediaDetail(input.info, input.id, info.signal) : Promise.resolve(null)),
+  );
+
+  const related = resource(
+    () => {
+      const info = plugin();
+      const media = detail()?.media;
+      return info && media ? { info, id: media.id } : null;
+    },
+    (input, info) => (input ? loadRelated(input.info, input.id, info.signal) : Promise.resolve([] as Media[])),
+  );
+
+  const favorite = () => isFavorite(props.route.mediaId);
+  const openList = (listId: string, title: string) => {
+    const info = plugin();
+    if (info) nav.openCatalogList(info.id, listId, title);
+  };
+  const openMedia = (media: Media) => {
+    const info = plugin();
+    if (info) nav.openDetail(info.id, media.id, media.title);
+  };
+  const openEpisodes = () => {
+    const info = plugin();
+    if (info) nav.openEpisodes(info.id, props.route.mediaId, props.route.title);
+  };
+  const toggleFav = () => {
+    const d = detail();
+    if (d) toggleFavorite(d.media);
+  };
+  const retry = () => detail.refetch();
+
+  return (
+    <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
+      <Scroll class="flex-1">
+        <View class={`flex-1 ${GAP.section} py-4`}>
+          <If when={!plugin()}>
+            <Empty icon="alert" title={t("plugins.missing")}>
+              <Button label={t("common.back")} variant="secondary" onPress={() => nav.pop()} />
+            </Empty>
+          </If>
+
+          <If when={!!plugin()}>
+            <If when={detail.loading() && !detail()}>
+              <Centered>
+                <View class="items-center gap-3">
+                  <Spinner size="md" tone="muted" />
+                  <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
+                </View>
+              </Centered>
+            </If>
+
+            <If when={detail.error() !== undefined && !detail()}>
+              <Empty icon="alert" title={t("media.load_failed")} description={errorMessage(detail.error())}>
+                <Button label={t("common.retry")} variant="secondary" onPress={retry} />
+              </Empty>
+            </If>
+
+            <If when={!detail.loading() && detail.error() === undefined && !detail()}>
+              <Empty icon="film" title={t("media.not_found")}>
+                <Button label={t("common.back")} variant="secondary" onPress={() => nav.pop()} />
+              </Empty>
+            </If>
+
+            <If when={detail() !== null && detail() !== undefined}>
+              {() => {
+                const d = () => detail()!;
+                const media = () => d().media;
+                return (
+                  <>
+                    <View class={gutterX()}>
+                      <View class="relative w-full overflow-hidden rounded-(--radius) bg-secondary" style={{ height: bannerHeight() }}>
+                        <If
+                          when={media().backdrop ?? media().poster ?? null}
+                          else={
+                            <View class="absolute inset-0 items-center justify-center">
+                              <Text class="text-[22px] text-muted-foreground">{media().title}</Text>
+                            </View>
+                          }
+                        >
+                          {(src) => (
+                            <Image
+                              src={src()}
+                              style={{ objectFit: "cover" }}
+                              class="absolute inset-0 w-full h-full"
+                              accessibilityLabel={media().title}
+                            />
+                          )}
+                        </If>
+                        <View
+                          class="absolute inset-0"
+                          style={{
+                            backgroundImage:
+                              "linear-gradient(180deg, rgba(7,9,12,0.35) 0%, rgba(7,9,12,0.25) 32%, rgba(7,9,12,0.92) 100%)",
+                          }}
+                        />
+                        <View class="absolute inset-x-0 bottom-0 flex-row items-end gap-6 p-6">
+                          <View
+                            class="overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
+                            style={{ width: posterBox().w, height: posterBox().h }}
+                          >
+                            <If when={media().poster ?? null}>
+                              {(src) => (
+                                <Image
+                                  src={src()}
+                                  style={{ objectFit: "cover" }}
+                                  class="w-full h-full"
+                                  accessibilityLabel={media().title}
+                                />
+                              )}
+                            </If>
+                          </View>
+                          <View class="min-w-0 flex-1 flex-col gap-2">
+                            <Text class="font-bold text-foreground line-clamp-2" style={{ fontSize: titleSize() }}>
+                              {media().title}
+                            </Text>
+                            <View class="flex-row flex-wrap items-center gap-2">
+                              <If when={media().rating ?? null}>
+                                {(rating) => (
+                                  <View class="rounded-lg bg-warning/20 px-2 py-1">
+                                    <Text class="text-[13px] font-bold text-warning">{rating().toFixed(1)}</Text>
+                                  </View>
+                                )}
+                              </If>
+                              <If when={media().year ?? null}>
+                                {(year) => <Text class="text-[13px] text-muted-foreground">{year()}</Text>}
+                              </If>
+                              <If when={d().runtime ?? null}>
+                                {(runtime) => <Text class="text-[13px] text-muted-foreground">{runtime()}</Text>}
+                              </If>
+                              <If when={d().episodeCount ?? null}>
+                                {(count) => <Text class="text-[13px] text-muted-foreground">{t("media.episodes.other", { count: count() })}</Text>}
+                              </If>
+                              <If when={d().genres.length > 0}>
+                                <Text class="text-[13px] text-muted-foreground">{d().genres.join(" · ")}</Text>
+                              </If>
+                            </View>
+                            <If when={media().overview ?? null}>
+                              {(overview) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{overview()}</Text>}
+                            </If>
+                            <View class="flex-row flex-wrap items-center gap-2 pt-1">
+                              <Button label={t("detail.play")} icon="play" variant="primary" onPress={openEpisodes} />
+                              <Button
+                                label={favorite() ? t("media.unfavorite") : t("media.favorite")}
+                                icon="heart"
+                                variant="secondary"
+                                onPress={toggleFav}
+                              />
+                              <Button label={t("detail.episodes")} icon="list" variant="secondary" onPress={openEpisodes} />
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Facts */}
+                    <View class={gutterX()}>
+                      <Card padded>
+                        <View class={`flex-col ${GAP.compact}`}>
+                          <If when={d().genres.length > 0}>
+                            <View class="flex-row items-start gap-3">
+                              <Text class="w-[72px] shrink-0 text-[13px] text-muted-foreground">{t("detail.genres")}</Text>
+                              <Text class="flex-1 text-[13px] text-foreground">{d().genres.join(" / ")}</Text>
+                            </View>
+                          </If>
+                          <If when={d().countries.length > 0}>
+                            <View class="flex-row items-start gap-3">
+                              <Text class="w-[72px] shrink-0 text-[13px] text-muted-foreground">{t("detail.countries")}</Text>
+                              <Text class="flex-1 text-[13px] text-foreground">{d().countries.join(" / ")}</Text>
+                            </View>
+                          </If>
+                          <If when={d().aliases.length > 0}>
+                            <View class="flex-row items-start gap-3">
+                              <Text class="w-[72px] shrink-0 text-[13px] text-muted-foreground">{t("detail.aliases")}</Text>
+                              <Text class="flex-1 text-[13px] text-foreground">{d().aliases.join(" / ")}</Text>
+                            </View>
+                          </If>
+                        </View>
+                      </Card>
+                    </View>
+
+                    {/* Cast */}
+                    <If when={d().cast.length > 0 || d().directors.length > 0}>
+                      <View class={`flex-col ${GAP.compact}`}>
+                        <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.cast")}</Text>
+                        <View class={gutterX()}>
+                          <Scroll horizontal class="w-full" scrollbar={false}>
+                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                              <Each of={[...d().directors, ...d().cast]} key="index">
+                                {(person) => <CastCard person={person()} />}
+                              </Each>
+                            </View>
+                          </Scroll>
+                        </View>
+                      </View>
+                    </If>
+
+                    {/* Stills */}
+                    <If when={d().backdrops.length > 0}>
+                      <View class={`flex-col ${GAP.compact}`}>
+                        <View class={`flex-row items-center justify-between ${gutterX()}`}>
+                          <Text class="text-[21px] font-bold text-foreground">{t("detail.stills")}</Text>
+                        </View>
+                        <View class={gutterX()}>
+                          <Scroll horizontal class="w-full" scrollbar={false}>
+                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                              <Each of={d().backdrops} key="index">
+                                {(src) => (
+                                  <View class="w-[240px] h-[135px] overflow-hidden rounded-(--radius) bg-secondary">
+                                    <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                                  </View>
+                                )}
+                              </Each>
+                            </View>
+                          </Scroll>
+                        </View>
+                      </View>
+                    </If>
+
+                    {/* Extra sections returned by the plugin */}
+                    <If when={d().sections.some((section) => !section.builtin)}>
+                      <View class={gutterX()}>
+                        <Each of={d().sections.filter((section) => !section.builtin)} key={(section) => `${section.layout}:${section.id}`}>
+                          {(section) => <SectionView section={section()} onOpenList={openList} onOpenMedia={openMedia} />}
+                        </Each>
+                      </View>
+                    </If>
+
+                    {/* Related */}
+                    <If when={(related() ?? []).length > 0}>
+                      <View class={`flex-col ${GAP.compact}`}>
+                        <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.related")}</Text>
+                        <View class={gutterX()}>
+                          <Scroll horizontal class="w-full" scrollbar={false}>
+                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                              <Each of={related() ?? []} key={(item) => item.id}>
+                                {(item) => (
+                                  <Pressable
+                                    onPress={() => openMedia(item())}
+                                    accessibilityLabel={item().title}
+                                    class="rounded-(--radius)"
+                                  >
+                                    <MediaPoster media={item()} />
+                                  </Pressable>
+                                )}
+                              </Each>
+                            </View>
+                          </Scroll>
+                        </View>
+                      </View>
+                    </If>
+                  </>
+                );
+              }}
+            </If>
+          </If>
+        </View>
+      </Scroll>
+    </Page>
+  );
+}

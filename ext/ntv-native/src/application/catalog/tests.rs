@@ -78,7 +78,7 @@ fn services() -> (Rc<Fixtures>, Services) {
 fn builtin_douban_manifest() {
     let m = PluginManifest::parse(builtins::script("douban")).unwrap();
     assert_eq!((m.id.as_str(), m.name.as_str()), ("douban", "豆瓣"));
-    assert_eq!(m.hosts, ["m.douban.com"]);
+    assert_eq!(m.hosts, ["m.douban.com", "movie.douban.com"]);
     assert_eq!(m.image_referer.as_deref(), Some("https://m.douban.com/"));
 }
 
@@ -86,7 +86,7 @@ fn builtin_douban_manifest() {
 fn home_sections_are_listed() {
     let (_, s) = services();
     let sections = block_on(home(&douban(), s)).unwrap();
-    assert_eq!(sections.len(), 17);
+    assert_eq!(sections.len(), 18);
     assert_eq!(
         (
             sections[0].id.as_str(),
@@ -99,7 +99,17 @@ fn home_sections_are_listed() {
             Some("movie_real_time_hotest")
         )
     );
-    let movie_tiles = &sections[1];
+    let annual = &sections[1];
+    assert_eq!(
+        (
+            annual.title.as_str(),
+            annual.layout,
+            annual.tiles.len(),
+            annual.tiles[0].page.as_deref()
+        ),
+        ("豆瓣年度榜单", SectionLayout::Tiles, 1, Some("douban:annual:movie_2026"))
+    );
+    let movie_tiles = &sections[2];
     assert_eq!(
         (
             movie_tiles.title.as_str(),
@@ -116,7 +126,7 @@ fn home_sections_are_listed() {
         ),
         ("动作", Some("bolt"), "rec:movie:action")
     );
-    let tv_tiles = &sections[4];
+    let tv_tiles = &sections[5];
     assert_eq!(
         (
             tv_tiles.title.as_str(),
@@ -134,9 +144,9 @@ fn home_sections_are_listed() {
         ("国产剧", Some("tv"), "rec:tv:domestic")
     );
     assert!(
-        sections[2..4]
+        sections[3..5]
             .iter()
-            .chain(sections[5..].iter())
+            .chain(sections[6..].iter())
             .all(|s| s.layout == SectionLayout::Posters && s.list.is_some())
     );
 }

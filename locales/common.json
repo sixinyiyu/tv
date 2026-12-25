@@ -191,5 +191,9 @@
   "common.next": {
     "en": "Next",
     "zh": "下一张"
+  },
+  "common.load_more": {
+    "en": "Load more",
+    "zh": "加载更多"
   }
 }

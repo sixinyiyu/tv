@@ -23,14 +23,19 @@
 │   ├── router.ts               # 路由与导航：Route 类型、根导航栈、nav.push/pop/replace
 │   ├── layouts/                # 布局（Layout）：各设备形态的根页面结构
 │   │   ├── index.ts
-│   │   └── PhoneLayout.tsx     # 手机布局：底部 Tab（首页 / 设置）
+│   │   ├── PhoneLayout.tsx     # 手机布局：底部 Tab（首页 / 插件 / 设置）
+│   │   └── TvLayout.tsx        # TV 布局：左侧可聚焦导航栏 + 内容区（遥控器 D-pad 可操作）
 │   ├── pages/                  # 业务页面（Page）：每个页面一个目录
 │   │   ├── home/
-│   │   │   ├── HomePage.tsx
-│   │   │   ├── logic.ts        # 页面内纯逻辑/常量
+│   │   │   ├── HomePage.tsx    # 首页：按所选媒体库插件的 Section[] 动态渲染
+│   │   │   ├── logic.ts        # 页面内纯逻辑（Section 过滤、行 key）
 │   │   │   └── home.test.tsx
+│   │   ├── plugins/
+│   │   │   └── PluginsPage.tsx # 插件管理：首页来源、已装插件与配置、插件仓库（index.json）与安装
+│   │   ├── catalog/
+│   │   │   └── CatalogListPage.tsx # 媒体库插件列表页（catalog.list 分页、加载更多）
 │   │   └── settings/
-│   │       └── SettingsPage.tsx
+│   │       └── SettingsPage.tsx    # 版本信息 + 电视模式切换
 │   ├── components/             # 组件（Components）
 │   │   ├── ui/                 # 基础控件库 / 设计系统（页面只能从这里取控件）
 │   │   │   ├── index.ts        # 统一导出入口
@@ -43,12 +48,15 @@
 │   │   │   ├── tab-layout.tsx  # 手机底部 Tab 布局与滑动胶囊
 │   │   │   └── launch-cover.tsx # 启动遮罩
 │   │   ├── index.ts
-│   │   └── SectionCard.tsx     # 业务组件（跨页面复用）
+│   │   ├── DesktopTitleBar.tsx # 桌面端自绘标题栏（desktop={{ windowDrag: true }}，可拖动窗口到其他显示屏）
+│   │   ├── SectionCard.tsx     # 业务组件（跨页面复用）
+│   │   └── SectionView.tsx     # 按 Section.layout 渲染 hero/posters/backdrops/tiles/people/images/facts/text
 │   └── core/                   # 跨模块基础设施（不依赖 pages/components/layouts）
 │       ├── i18n.ts             # t() / tn() / uiLanguage()
-│       ├── lib/                # 纯逻辑：async / cache / error
+│       ├── lib/                # 纯逻辑：async / cache / error / plugin-index.ts / plugin-source.ts
+│       ├── plugins/            # 插件注册表与持久化：store.ts（已装插件/仓库/配置/首页来源）+ registry.ts
 │       ├── store/              # 持久化基座：persist.ts（persisted()）
-│       └── prefs/              # 设备偏好：tv-mode.ts
+│       └── prefs/              # 设备偏好：tv-mode.ts、tabs.ts（根 Tab）
 ├── ext/                        # Rust 原生扩展（nshm native modules）
 │   ├── ntv-native/             # 插件运行时（QuickJS 沙箱）、Stremio、备份、片库索引文件
 │   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav
@@ -57,7 +65,7 @@
 │   └── ntv-i18n/               # Rust 侧文案
 ├── plugin-sdk/                 # 插件作者工具（独立 npm 包）：ntvp CLI、类型定义、模板、示例
 ├── tools/                      # 构建/发布/审计脚本（rust-lock、locales、check-plugins、release-*、mpv-windows 等）
-├── tests/                      # 跨模块无头测试（tests/app.test.tsx）
+├── tests/                      # 跨模块无头测试（tests/app.test.tsx、tests/plugins.test.tsx）
 └── src/README.md               # src 目录约定与依赖方向
 ```
 
@@ -66,10 +74,10 @@
 | 目录 | 职责 | 说明 |
 |---|---|---|
 | `src/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈（`createNavStack`）+ `nav.push/pop/replace` |
-| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前只有 `PhoneLayout`（底部 Tab：首页 / 设置）；新增平板/桌面/TV 时在此加 `TabletLayout` / `DesktopLayout` / `TvLayout`，按 `src/components/ui/layout.ts` 的 `formFactor()` 选用 |
+| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前有 `PhoneLayout`（底部 Tab：首页 / 插件 / 设置）与 `TvLayout`（左侧可聚焦按钮导航，遥控器 D-pad 可操作）；`App.tsx` 用 `<If when={isTv()}>` 在两者间切换（`formFactor()` 跟随 `tv-mode.ts`，设置页可手动切换电视模式） |
 | `src/pages/` | **业务页面（Pages）** | 每个页面一个目录（如 `pages/home/`、`pages/settings/`）：页面组件 + 页面内逻辑 + 测试。页面最外层必须是 `Page`（`NavStack` 要求） |
 | `src/components/` | **组件（Components）** | 分两层：`components/ui/` 是基础控件库/设计系统（页面与业务组件只从这里取控件与布局 token）；`components/*.tsx` 是跨页面复用的业务组件（如 `SectionCard`）。页面内专用的组件可放页面目录下 |
-| `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |
+| `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误/插件仓库 index 解析与下载）、`plugins/`（插件注册表、安装/卸载、首页来源、配置持久化）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |
 
 ### 依赖方向（单向）
 
@@ -102,27 +110,40 @@ src/pages/<name>/
 └── <name>.test.tsx     # 页面单元测试
 ```
 
-页面示例（`src/pages/home/HomePage.tsx`）：
+页面示例（`src/pages/home/HomePage.tsx`，动态首页的骨架）：
 
 ```tsx
-import { Scroll, Text, View } from "nsh";
-import { SectionCard } from "../../components";
-import { t } from "../../core/i18n";
-import { GAP, PAD_X, TabBarSpacer } from "../../components/ui";
-import { HOME_SECTIONS } from "./logic";
+import { computed, resource, Scroll, Text, View } from "nsh";
+import type { Section } from "ntv-native";
+import { SectionView } from "../../components";
+import { t, uiLanguage } from "../../core/i18n";
+import { homeCatalog, loadHomeSections } from "../../core/plugins";
+import { GAP, gutterX, isTv, TabBarSpacer } from "../../components/ui";
+import { nav } from "../../router";
 
 export function HomePage() {
+  const catalog = computed(() => homeCatalog(uiLanguage()));
+  const home = resource(
+    () => catalog(),
+    (plugin, info) => (plugin ? loadHomeSections(plugin, info.signal) : Promise.resolve<Section[]>([])),
+  );
+  const openList = (listId: string, title: string) => {
+    const plugin = catalog();
+    if (plugin) nav.openCatalogList(plugin.id, listId, title);
+  };
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 ${GAP.section} ${PAD_X.container} py-4`}>
-        <Text class="text-[22px] font-bold text-foreground">{t("main.home")}</Text>
-        <View class={`flex-col ${GAP.compact}`}>
-          <Each of={HOME_SECTIONS} key={(section) => section.id}>
-            {(section) => <SectionCard title={section().title} />}
-          </Each>
+      <View class={`flex-1 ${GAP.section} py-4`}>
+        <View class={`flex-row items-center justify-between ${gutterX()}`}>
+          <Text class="text-[22px] font-bold text-foreground">{t("main.home")}</Text>
         </View>
-        <TabBarSpacer />
+        <Each of={home() ?? []} key={(section) => `${section.layout}:${section.id}`}>
+          {(section) => <SectionView section={section()} onOpenList={openList} />}
+        </Each>
       </View>
+      <If when={!isTv()}>
+        <TabBarSpacer />
+      </If>
     </Scroll>
   );
 }
@@ -155,7 +176,8 @@ export function SectionCard(props: { title: string; description?: string }) {
 
 - 布局放 `src/layouts/`，命名 `PhoneLayout` / `TabletLayout` / `DesktopLayout` / `TvLayout`；
 - 布局负责根页面的骨架（Tab、侧栏、顶栏、内容区），内容区渲染 `src/pages/` 里的页面；
-- 按 `src/components/ui/layout.ts` 的 `formFactor()` 选用对应布局（当前 `App.tsx` 直接渲染 `PhoneLayout`）。
+- 按 `src/components/ui/layout.ts` 的 `formFactor()` 选用对应布局：`App.tsx` 用 `<If when={isTv()} else={<PhoneLayout />}><TvLayout /></If>` 在手机与 TV 之间切换（条件分支要用 `<If>`/响应式表达式，组件函数体里的一次性 `if` 不会随信号变化重跑）；
+- 根 Tab 状态放在 `src/core/prefs/tabs.ts`（`rootTab` / `selectRootTab`），页面之间互相跳转（如首页空态去「插件」）也用它。
 
 ### 2.4 编写要点
 
@@ -167,7 +189,15 @@ export function SectionCard(props: { title: string; description?: string }) {
 - **状态**：用 `src/core/store/persist.ts` 的 `persisted(key, initial, parse)`，存储键带版本号（如 `ntv.xxx.v1`），结构变更换新键、不做迁移。
 - **页面必须包在 `Page` 中**（`src/components/ui/page.tsx`），并作为 `NavStack` 路由渲染的最外层；根布局使用 `bar="none"`。
 
-### 2.5 运行与调试
+### 2.5 TV 端与遥控器操作
+
+- **支持遥控器操作的是「可聚焦控件」**：所有 `Button` / `IconButton` / `Pressable` / `ListItem` / `Input` 都是原生可聚焦控件，nsh Android 端的焦点系统（`Focusable` / `KeyDispatch`，`KEYCODE_DPAD_*`）负责 D-pad 在它们之间移动、OK/Enter 触发；`ui/interaction.tsx` 已提供 10-foot 焦点环（3pt `focus-visible:ring-foreground`）和聚焦放大（`tvFocusStyle`：控制件 1.03 / 卡片 1.04）。
+- **`TvLayout`（`src/layouts/TvLayout.tsx`）**：TV 形态不再使用手机那条「手指拖动的底部胶囊」`BottomBar`（它只响应触摸/拖拽，遥控器进不去），而是左侧竖排的 `Button` 导航（首页 / 插件 / 设置）+ 内容区；上/下在菜单项间移动，右进入页面内控件，OK 切换。
+- **如何进入 TV 布局**：Android TV（`platform.idiom === "tv"`）自动进入；手机/平板上可在「设置 → 电视模式」切到 `开启`/`自动`/`关闭`（`src/core/prefs/tv-mode.ts`，设备本地，不随备份同步）。
+- **桌面端窗口拖动**：Windows/macOS/Linux 用隐藏标题栏（`titleBar: { style: "hidden" }`），由 `src/components/DesktopTitleBar.tsx` 自绘顶部 44pt 标题栏并设置 `desktop={{ windowDrag: true }}`：按住可把窗口拖到另一块显示屏，双击最大化；系统的最小化/最大化/关闭按钮仍由 NSH 绘制在标题栏右侧，`titleBar()` 的 `left/right` 用来避让它们。不要在隐藏标题栏的桌面应用里省掉可拖拽区域，否则窗口无法移动。
+- 首页卡片、列表项、插件管理里的按钮/输入框均为可聚焦控件；后续恢复详情/播放页时也应沿用 `Pressable` / `Button`，不要用裸 `View` 绑定 `onPress`。
+
+### 2.6 运行与调试
 
 ```sh
 nsh check     # cargo check + tsc
@@ -175,6 +205,8 @@ nsh build     # 打 JS bundle（会报 tsc 看不到的问题：未知类名、V
 nsh test      # 各 crate 的 cargo test + *.test.tsx 无头测试
 nsh run       # Windows 桌面开发宿主（支持热更新）
 ```
+
+> 本机若 nsh 拉取 TypeScript 7 失败（SWG 证书拦 npmjs），可用已解压的编译器：`NSH_TSC=~/.local/share/nsh-ts7/package/lib/tsc nsh check`（`nsh test` 同样生效；`node tools/check-plugins.mjs` 用的是 `NTV_TSC`）。
 
 ---
 
@@ -261,6 +293,28 @@ export const catalog = {
 - 新增内置插件：在 `ext/ntv-native/plugins/` 加 JS 文件，在 `ext/ntv-native/src/application/builtins.rs` 的 `SCRIPTS` 登记，并补对应测试。
 - 扩展点/宿主能力改动：`ext/ntv-native/src/domain/plugin.rs`（`Capability` 与清单解析）→ `ext/ntv-native/src/application/*.rs`（调用与返回值整理）→ `ext/ntv-native/src/infrastructure/script/host/`（宿主能力）→ 同步 `plugin-sdk/ntv-plugin.d.ts`、`tools/check-plugins.mjs`。按约定**只新增可选能力时不升 `@api`**，改动既有语义才升版本。
 
+### 3.6 在应用内安装远程插件（插件仓库）与动态首页
+
+骨架恢复的远程/动态插件链路（无需改应用或重新打包）：
+
+1. **插件仓库**：用户在「插件」Tab 添加仓库地址（`index.json`，目录地址会自动补 `/index.json`）。格式即 `plugin-sdk/src/commands/publish.mjs` 写出的 `INDEX_FORMAT = 2`：
+   ```json
+   {
+     "ntvPluginIndex": 2,
+     "name": "仓库名",
+     "description": "可选",
+     "plugins": [
+       { "url": "foo.js", "name": "插件名", "name:en": "Name", "description": "说明", "provides": ["catalog"] }
+     ]
+   }
+   ```
+   读取规则在 `src/core/lib/plugin-index.ts`（`INDEX_FORMAT` / `CAPABILITIES` 被 `plugin-sdk/test/{mirrors,publish}.test.mjs` 镜像校验）；`url` 相对仓库地址解析；缺少地址/名称/已知扩展点的条目跳过；格式过新/过旧/缺 name/缺 plugins 分别给出 `plugins.index.*` 提示。下载大小上限 `MAX_SIZE = 512 * 1024`（脚本）、`MAX_INDEX_SIZE = 1MB`（index）。
+2. **安装/删除**：点仓库条目的「下载并添加」→ 下载脚本 → 用原生 `Plugins.manifest(source, language)` 校验并从清单读 `@hosts`/`@provides`/`@version` → 系统确认框展示 `plugins.access` 文案（版本、能力、可访问域名）→ 确认后把脚本正文存入 `ntv.plugins.v1`（`core/plugins/store.ts`，`persisted()`）。id 与内置插件/已装插件冲突时给出对应提示。删除远程插件时同时清理配置并调用 `Plugins.clearStorage(id)`。
+3. **插件级配置**：`@setting` 字段（text/secret/url/select/bool）显示在插件卡片里，直接持久化到 `ntv.plugin-configs.v1`；调用插件时作为 `PluginRef.config` 传入。
+4. **首页来源**：`ntv.plugin-home-catalog.v1` 记录所选 `catalog` 插件 id；默认 `douban`，其次第一个可用的 `catalog` 插件。必填配置未填时首页显示「需要配置」并引导到插件页。
+5. **动态首页**：`HomePage` 用 `resource` 调 `Catalog.home(PluginRef)`（带取消票据，AbortSignal 触发 `Plugins.cancel`），拿到的 `Section[]` 交给 `src/components/SectionView.tsx` 按 `layout` 渲染 8 种版式：`hero` / `posters` / `backdrops` / `tiles` / `people` / `images` / `facts` / `text`；空行自动跳过。行内的「查看全部」/ 分类 tile 走 `nav.openCatalogList(...)` 打开 `CatalogListPage`，用 `Catalog.list(plugin, listId, page)` 分页并支持「加载更多」。
+6. **尚未恢复**：媒体详情页（`Catalog.detail`）、搜索、播放源（`Sources.*`）、网页解析与主题插件页面不在本次范围内；远程插件目前按 id 去重、不做版本升级（后续可补）。
+
 ---
 
 ## 4. 如何构建
@@ -335,7 +389,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 | 工作流 | 触发 | 内容 |
 |---|---|---|
 | `ci.yml`（CI） | `push` 到 `feature/tv`、`pull_request`、`workflow_dispatch` | `rust`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（4 个 `ext/*` crate）、`ntv-i18n`/`ntv-torrent` 测试；`app`：`tools/locales.mjs`、`nsh check`、`nsh build`、`nsh test`、`tools/rust-lock.mjs --check`、`tools/check-plugins.mjs`；`sdk`：构建 `ntv-plugin`、`npm ci`、Node/Bun 两套 SDK 测试 |
-| `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 `android`（3 ABI APK + `update.json`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
+| `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 `android`（3 ABI APK + `update.json`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；Windows 产物拆成 `windows-portable` 与 `windows-installer` 两个 artifact（见 5.1）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
 
 ### 5.1 如何触发
 
@@ -357,7 +411,11 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
   - 只构建 Linux：填 `linux`
   - 全部 5 个平台：填 `all`（等同 `android,ios,macos,linux,windows`）
 - `mpv_windows_url`：可选，仅 Windows 构建用。Windows 打包需要 LGPL 的 `libmpv-2.dll`，默认由 `tools/mpv-windows/fetch.mjs` 从本仓库的 `mpv-windows` prerelease（没有则回退到上游 `Ackites/NTV`）下载 `ntv-libmpv-windows-x86_64.zip`；如果默认下载源不可用或想固定版本，可填一个 HTTPS 地址（`.zip`，内含 `libmpv-2.dll`；或直接是裸 `.dll`），脚本会下载并做 PE/LGPL 审计。留空走默认。
-- 手动触发的产物在各平台对应的 artifact 里（`android` / `ios` / `macos` / `linux` / `windows`），**不会创建 GitHub Release**；`draft` 任务只在 push tag 时运行。
+- 手动触发的产物在各平台对应的 artifact 里，**不会创建 GitHub Release**；`draft` 任务只在 push tag 时运行：
+  - `android` / `ios` / `macos` / `linux`：对应平台的全部产物；
+  - `windows-portable`：`NTV-<版本>-windows-x86_64.zip`（约 44.5 MB）、`latest.json`、`SHA256SUMS`（以及存在时的签名/说明）；
+  - `windows-installer`：`NTV-<版本>-windows-x86_64-setup.exe`（约 32.5 MB）。
+  - 两个 Windows 包不再打进同一个 artifact：它们本身已是压缩包，合并上传会得到一个约 76 MB 的混合 zip，按需单独下载即可。
 
 也可以不用网页触发：
 

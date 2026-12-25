@@ -1,0 +1,39 @@
+{
+  "_version": 2,
+  "episodes.title": {
+    "en": "Episodes",
+    "zh": "选集"
+  },
+  "episodes.loading": {
+    "en": "Matching playback sources",
+    "zh": "正在匹配播放源"
+  },
+  "episodes.no_sources": {
+    "en": "No playback source yet — add one first",
+    "zh": "还没有播放源，先添加一个播放源"
+  },
+  "episodes.no_match": {
+    "en": "No playback source matched “%{title}”",
+    "zh": "在播放源中没有找到「%{title}」"
+  },
+  "episodes.add_source": {
+    "en": "Add a playback source",
+    "zh": "去添加播放源"
+  },
+  "episodes.lines": {
+    "en": "Lines",
+    "zh": "线路"
+  },
+  "episodes.episode_number": {
+    "en": "Episode %{number}",
+    "zh": "第 %{number} 集"
+  },
+  "episodes.unavailable": {
+    "en": "This episode cannot be played",
+    "zh": "当前剧集无法播放"
+  },
+  "episodes.resolve_failed": {
+    "en": "Failed to resolve the playback URL",
+    "zh": "解析播放地址失败"
+  }
+}

@@ -1,1 +1,25 @@
-export { tvModePref, setTvModePref, parseTvMode, TV_MODE_STORAGE_KEY } from "./tv-mode";
+export { tvModePref, setTvModePref, parseTvMode, TV_MODE_STORAGE_KEY, type TvModePref } from "./tv-mode";
+export {
+  rootTab,
+  activeChannel,
+  selectRootTab,
+  selectChannel,
+  settingsSection,
+  openSettingsSection,
+  type RootTab,
+  type ChannelId,
+  type HomeView,
+  type SettingsSection,
+} from "./nav";
+export {
+  CHANNELS_STORAGE_KEY,
+  allChannels,
+  channelDef,
+  enabledChannels,
+  isChannelDisabled,
+  pluginChannels,
+  setChannelDisabled,
+  setPluginChannels,
+  type ChannelDef,
+} from "./channels";
+export { languagePref, setLanguagePref, languageLocale, LANGUAGE_STORAGE_KEY, type LanguagePref } from "./language";

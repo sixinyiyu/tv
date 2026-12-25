@@ -1,5 +1,6 @@
 //! The domain model: plugin manifests and the data of each extension point (media library and sections, playback sources, web resolvers, themes).
 
+mod catalog_page;
 mod config;
 mod login;
 mod media;
@@ -11,6 +12,7 @@ mod source;
 mod subtitle;
 mod theme;
 
+pub use catalog_page::{CatalogPage, Channel, PageAction, PageBenefit, PageChip, PageSort};
 pub use config::{ConfigField, ConfigOption, FieldKind};
 pub use login::{ConfigLevel, LoginKind, LoginPoll, LoginSpec, LoginStatus, QrLogin, QrMatrix};
 pub use media::{Media, MediaDetail, MediaKind, MediaPage, Person, Season};

@@ -10,7 +10,7 @@ import path from "node:path";
 import { INDEX_FORMAT, writeIndex } from "../src/commands/publish.mjs";
 import { sdkDir, tempDir } from "../src/util.mjs";
 
-const appSource = path.join(sdkDir, "..", "lib", "plugin-index.ts");
+const appSource = path.join(sdkDir, "..", "src", "core", "lib", "plugin-index.ts");
 const skip = existsSync(appSource) ? false : "outside the repository";
 
 /** A plugin file with the manifest given, as `ntvp build` would leave it in a directory. */

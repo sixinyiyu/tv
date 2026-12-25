@@ -2,12 +2,12 @@
 // @id           douban
 // @name         豆瓣
 // @name:en      Douban
-// @version      9
+// @version      10
 // @api          2
 // @provides     catalog
 // @description  豆瓣电影与剧集榜单、分类筛选、完整影视资料与搜索（m.douban.com 移动端接口）
 // @description:en Douban's movie and series rankings, filtered categories, rich details and search (the m.douban.com mobile API)
-// @hosts        m.douban.com
+// @hosts        m.douban.com movie.douban.com
 // @imageReferer https://m.douban.com/
 // ==/NTVPlugin==
 
@@ -15,6 +15,7 @@
 // Entry IDs use `"kind/douban_id"` so `detail()` and `related()` dispatch to the right endpoint.
 
 const API = "https://m.douban.com/rexxar/api/v2";
+const ANNUAL_API = "https://movie.douban.com/j/neu/page/";
 const HEADERS = { Referer: "https://m.douban.com/movie/" };
 const PAGE_SIZE = 20;
 const MAX_CAST = 24;
@@ -100,6 +101,14 @@ function home() {
   // Place trending series and in-theater movies between the two category tile rows so two gradient rows never stack back-to-back.
   return [
     { id: heroId, title: i18n.pick(heroTitle), layout: "hero", list: heroId },
+    {
+      id: "douban_annual",
+      title: i18n.pick({ en: "Douban Annual", zh: "豆瓣年度榜单" }),
+      layout: "tiles",
+      items: [
+        { title: i18n.pick({ en: "2026 Annual Movie List", zh: "2026 年度电影榜单" }), icon: "sparkles", page: "douban:annual:movie_2026" },
+      ],
+    },
     { id: "movie_categories", title: i18n.pick({ en: "Movie categories", zh: "电影分类" }), layout: "tiles", items: toTiles(MOVIE_CATEGORIES) },
     ...rest.slice(0, 2).map(toRow),
     { id: "tv_categories", title: i18n.pick({ en: "Series categories", zh: "剧集分类" }), layout: "tiles", items: toTiles(TV_CATEGORIES) },
@@ -409,26 +418,41 @@ function truncate(text, maxChars) {
   return chars.length > maxChars ? `${chars.slice(0, maxChars).join("")}…` : text;
 }
 
-function media(s, kind) {
-  const rating = s.rating?.count > 0 && s.rating.value > 0 ? s.rating.value : null;
+function commentOf(s) {
+  if (typeof s.comment === "string") return s.comment;
+  return typeof s.comment?.comment === "string" ? s.comment.comment : null;
+}
+
+function mediaRating(s) {
+  const count = s.rating?.count ?? s.rating?.rating_count ?? 0;
+  return count > 0 && s.rating?.value > 0 ? s.rating.value : null;
+}
+
+function mediaPosterUrl(s) {
   // Different Douban endpoints put posters under `pic.large`, `cover.url`, or `cover_url`.
-  const pic = s.pic?.large || s.cover?.url || s.cover_url;
-  // `/subject_collection` returns `comment` as a string, while `/recommend` returns `{ comment, user }`.
-  const comment = typeof s.comment === "string" ? s.comment : typeof s.comment?.comment === "string" ? s.comment.comment : null;
+  return s.pic?.large || s.cover?.url || s.cover_url;
+}
+
+function mediaYear(s, cardSubtitle) {
+  // Lists like Top 250 omit `year` and only prefix `card_subtitle` with `"1994 / ..."`.
+  return s.year || YEAR_PREFIX.exec(cardSubtitle)?.[1] || null;
+}
+
+function media(s, kind) {
   const cardSubtitle = typeof s.card_subtitle === "string" ? s.card_subtitle : "";
   const episodesInfo = typeof s.episodes_info === "string" ? s.episodes_info : "";
+  const description = typeof s.description === "string" ? s.description : null;
   return {
     id: `${kind}/${s.id}`,
     kind,
     title: s.title,
     originalTitle: typeof s.original_title === "string" ? s.original_title : null,
-    // Lists like Top 250 omit `year` and only prefix `card_subtitle` with `"1994 / ..."`.
-    year: s.year || YEAR_PREFIX.exec(cardSubtitle)?.[1] || null,
-    rating,
-    poster: photo(pic, "m_ratio_poster"),
+    year: mediaYear(s, cardSubtitle),
+    rating: mediaRating(s),
+    poster: photo(mediaPosterUrl(s), "m_ratio_poster"),
     backdrop: photo((s.photos || [])[0], "l"),
     subtitle: episodesInfo || cardSubtitle || null,
-    overview: comment || (typeof s.description === "string" ? s.description : null),
+    overview: commentOf(s) || description,
   };
 }
 
@@ -444,4 +468,124 @@ function photo(url, size) {
 const get = async (path) => JSON.parse(await http.get(API + path, HEADERS));
 
 /** @type {NTV.Catalog} */
-export const catalog = { home, list, search, detail, related };
+/** Top-navigation channels this plugin adapts from Douban's collections. */
+function channels() {
+  const t = (zh, en) => i18n.pick({ zh, en });
+  return [
+    { id: "tv", title: t("电视剧", "TV series"), icon: "tv", order: 10, list: "tv_hot" },
+    { id: "movie", title: t("电影", "Movies"), icon: "film", order: 20, list: "movie_hot_gaia" },
+    { id: "variety", title: t("综艺", "Variety"), icon: "mic", order: 30, list: "show_hot" },
+    { id: "anime", title: t("动漫", "Anime"), icon: "sparkles", order: 40, list: "rec:tv:animation" },
+    { id: "documentary", title: t("纪录片", "Documentaries"), icon: "globe", order: 50, list: "tv_documentary" },
+  ];
+}
+
+/** Maps the alias of a Douban annual page id (`douban:annual:movie_2026`, `annual:movie_2026`, `movie_2026`, `2026`) to the API alias. */
+function annualAlias(id) {
+  let text = String(id || "").trim();
+  if (text.startsWith("douban:annual:")) text = text.slice("douban:annual:".length);
+  else if (text.startsWith("annual:")) text = text.slice("annual:".length);
+  if (/^\d{4}$/.test(text)) return `movie_${text}`;
+  return text;
+}
+
+function annualPosterSection(widget) {
+  const sourceData = widget.source_data;
+  if (!sourceData || !sourceData.subject_collection || !Array.isArray(sourceData.subject_collection_items)) return null;
+  const collection = sourceData.subject_collection;
+  const subjectKind = collection.subject_type === "tv" ? "tv" : "movie";
+  const items = sourceData.subject_collection_items.map((item) => media(item, subjectKind)).filter(Boolean);
+  if (items.length === 0) return null;
+  return {
+    id: `annual-widget-${widget.id}`,
+    title: widget.title || collection.title || "",
+    layout: "posters",
+    items,
+    list: collection.id != null ? String(collection.id) : null,
+  };
+}
+
+function annualTileSection(widget) {
+  const sourceData = widget.source_data;
+  if (!Array.isArray(sourceData)) return null;
+  const specs = Array.isArray(widget.payload?.items) ? widget.payload.items : [];
+  const tiles = [];
+  sourceData.forEach((data, index) => {
+    const collection = data && data.subject_collection;
+    if (!collection || collection.id == null) return;
+    const title = (specs[index] && specs[index].title) || collection.title || "";
+    if (title) tiles.push({ title, icon: "grid", list: String(collection.id) });
+  });
+  if (tiles.length === 0) return null;
+  return { id: `annual-widget-${widget.id}`, title: widget.title || "", layout: "tiles", items: tiles };
+}
+
+function annualTextSection(widget) {
+  const descs = widget.payload?.descs;
+  if (typeof descs !== "string" || !descs.trim()) return null;
+  const text = descs.split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+  if (!text) return null;
+  return {
+    id: `annual-widget-${widget.id}`,
+    title: widget.title || i18n.pick({ zh: "年度作品", en: "Highlights" }),
+    layout: "text",
+    text,
+  };
+}
+
+function annualQuote(widget) {
+  const src = widget.payload?.src || widget.payload?.mobile_src;
+  return src && /台词|quote/i.test(String(widget.title || "")) ? src : null;
+}
+
+function annualSection(widget, kind) {
+  if (kind === 1) return annualPosterSection(widget);
+  if (kind === 3) return annualTileSection(widget);
+  if (kind === 4) return annualTextSection(widget);
+  return null;
+}
+
+/** Adapts the `/j/neu/page/<alias>/` widget JSON (annual topic pages) into a topic CatalogPage. */
+function adaptAnnual(pageData) {
+  const widgets = Array.isArray(pageData.widgets) ? pageData.widgets : [];
+  const sections = [];
+  const quotes = [];
+  for (const widget of widgets) {
+    const kind = Number(widget.kind);
+    const section = annualSection(widget, kind);
+    if (section) sections.push(section);
+    if (kind === 0) {
+      const quote = annualQuote(widget);
+      if (quote) quotes.push(quote);
+    }
+  }
+  if (quotes.length > 0) {
+    sections.push({ id: "annual-quotes", title: i18n.pick({ zh: "台词", en: "Quotes" }), layout: "images", items: quotes });
+  }
+  return sections;
+}
+
+/** Declarative pages: currently Douban's annual topic page (`/annual/<year>/`, data at `/j/neu/page/<alias>/`). */
+async function page(id) {
+  const alias = annualAlias(id);
+  if (!alias || !/^[a-z0-9_]+$/i.test(alias)) return null;
+  const data = JSON.parse(await http.get(`${ANNUAL_API}${encodeURIComponent(alias)}/`, {
+    Referer: `https://movie.douban.com/annual/${encodeURIComponent(alias)}/`,
+  }));
+  if (!data || typeof data !== "object") return null;
+  const sections = adaptAnnual(data);
+  if (sections.length === 0) return null;
+  const share = data.share || {};
+  return {
+    id: `douban:annual:${data.alias || alias}`,
+    template: "topic",
+    title: data.title || share.title || alias,
+    subtitle: i18n.pick({ zh: "豆瓣年度榜单", en: "Douban Annual" }),
+    description: share.title && share.title !== data.title ? share.title : null,
+    backdrop: share.img || data.logo || data.bg_img || null,
+    poster: data.icon || data.logo || null,
+    sections,
+  };
+}
+
+export const catalog = { home, channels, page, list, search, detail, related };

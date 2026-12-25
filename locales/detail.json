@@ -1,0 +1,55 @@
+{
+  "_version": 2,
+  "detail.play": {
+    "en": "Play",
+    "zh": "立即播放"
+  },
+  "detail.view": {
+    "en": "Details",
+    "zh": "查看详情"
+  },
+  "detail.episodes": {
+    "en": "Episodes",
+    "zh": "选集"
+  },
+  "detail.genres": {
+    "en": "Genres",
+    "zh": "类型"
+  },
+  "detail.countries": {
+    "en": "Region",
+    "zh": "地区"
+  },
+  "detail.runtime": {
+    "en": "Runtime",
+    "zh": "时长"
+  },
+  "detail.seasons": {
+    "en": "Seasons",
+    "zh": "季"
+  },
+  "detail.overview": {
+    "en": "Overview",
+    "zh": "简介"
+  },
+  "detail.cast": {
+    "en": "Cast & crew",
+    "zh": "演职员"
+  },
+  "detail.related": {
+    "en": "Related",
+    "zh": "相关推荐"
+  },
+  "detail.stills": {
+    "en": "Stills",
+    "zh": "剧照"
+  },
+  "detail.season_number": {
+    "en": "Season %{number}",
+    "zh": "第 %{number} 季"
+  },
+  "detail.aliases": {
+    "en": "Also known as",
+    "zh": "别名"
+  }
+}

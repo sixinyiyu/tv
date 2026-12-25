@@ -28,16 +28,16 @@ test("the plugin API version is the host's", { skip }, () => {
 
 const hasAppFile = (...parts) => existsSync(path.join(repo, ...parts));
 
-test("the size a build may reach is the size the app downloads", { skip: skip || (hasAppFile("lib", "plugin-source.ts") ? false : "the app source is not present") }, () => {
-  const app = /export const MAX_SIZE = ([\d *]+);/.exec(source("lib", "plugin-source.ts"));
+test("the size a build may reach is the size the app downloads", { skip: skip || (hasAppFile("src", "core", "lib", "plugin-source.ts") ? false : "the app source is not present") }, () => {
+  const app = /export const MAX_SIZE = ([\d *]+);/.exec(source("src", "core", "lib", "plugin-source.ts"));
   assert.ok(app, "the app declares MAX_SIZE");
   // A product of integer literals, such as "512 * 1024"
   const declared = app[1].split("*").reduce((product, factor) => product * Number(factor.trim()), 1);
   assert.equal(MAX_SIZE, declared);
 });
 
-test("the repository index format is the app's", { skip: skip || (hasAppFile("lib", "plugin-index.ts") ? false : "the app source is not present") }, () => {
-  const app = /export const INDEX_FORMAT = (\d+);/.exec(source("lib", "plugin-index.ts"));
+test("the repository index format is the app's", { skip: skip || (hasAppFile("src", "core", "lib", "plugin-index.ts") ? false : "the app source is not present") }, () => {
+  const app = /export const INDEX_FORMAT = (\d+);/.exec(source("src", "core", "lib", "plugin-index.ts"));
   assert.ok(app, "the app declares INDEX_FORMAT");
   assert.equal(INDEX_FORMAT, Number(app[1]));
 });

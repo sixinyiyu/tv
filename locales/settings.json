@@ -3,5 +3,77 @@
   "settings.title": {
     "en": "Settings",
     "zh": "设置"
+  },
+  "settings.general": {
+    "en": "General",
+    "zh": "通用"
+  },
+  "settings.playback": {
+    "en": "Playback",
+    "zh": "播放"
+  },
+  "settings.home_channels": {
+    "en": "Home & channels",
+    "zh": "首页与频道"
+  },
+  "settings.plugins": {
+    "en": "Plugins",
+    "zh": "插件管理"
+  },
+  "settings.appearance": {
+    "en": "Appearance",
+    "zh": "主题与外观"
+  },
+  "settings.account": {
+    "en": "Account",
+    "zh": "账号与会员"
+  },
+  "settings.about": {
+    "en": "About",
+    "zh": "关于"
+  },
+  "settings.current_version": {
+    "en": "Current version",
+    "zh": "当前版本"
+  },
+  "settings.check_update": {
+    "en": "Check for updates",
+    "zh": "检查更新"
+  },
+  "settings.protocol": {
+    "en": "Terms & privacy",
+    "zh": "用户协议与隐私政策"
+  },
+  "settings.tv_mode_hint": {
+    "en": "Follow the device form factor for the TV layout",
+    "zh": "根据设备形态自动切换 TV 布局"
+  },
+  "settings.language_hint": {
+    "en": "Language of the interface and plugins",
+    "zh": "界面与插件文案语言"
+  },
+  "settings.home_cache": {
+    "en": "Home data cache",
+    "zh": "首页数据缓存"
+  },
+  "settings.home_cache_fresh": {
+    "en": "Refresh on every start",
+    "zh": "每次启动刷新"
+  },
+  "settings.home_source_line": {
+    "en": "Current source: %{name}",
+    "zh": "当前来源：%{name}"
+  },
+  "settings.plugins_line": {
+    "en": "%{count} plugins installed",
+    "zh": "已安装 %{count} 个插件"
+  },
+  "settings.sources": {
+    "en": "Playback sources",
+    "zh": "播放源"
+  },
+  "settings.sources_line": {
+    "en": "%{count} playback sources",
+    "zh": "已配置 %{count} 个播放源"
   }
 }

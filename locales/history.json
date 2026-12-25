@@ -1,27 +1,31 @@
 {
   "_version": 2,
-  "history.finished": {
-    "en": "%{episode} · Watched",
-    "zh": "%{episode} · 已看完"
-  },
-  "history.remaining": {
-    "en": "%{episode} · %{time} left",
-    "zh": "%{episode} · 剩余 %{time}"
-  },
-  "history.clear_confirm": {
-    "en": "Clear the playback history?",
-    "zh": "清空播放历史？"
-  },
-  "history.clear": {
-    "en": "Clear the playback history",
-    "zh": "清空播放历史"
-  },
-  "history.remove_label": {
-    "en": "Remove %{name} from the history",
-    "zh": "删除%{name}的记录"
+  "history.title": {
+    "en": "Watch history",
+    "zh": "观看历史"
   },
   "history.empty": {
-    "en": "Nothing watched yet",
-    "zh": "还没有播放记录"
+    "en": "No watch history yet",
+    "zh": "还没有观看记录"
+  },
+  "history.clear": {
+    "en": "Clear history",
+    "zh": "清空历史"
+  },
+  "history.clear_confirm": {
+    "en": "Clear all watch history?",
+    "zh": "清空全部观看历史？"
+  },
+  "history.clear_description": {
+    "en": "This cannot be undone.",
+    "zh": "清空后无法恢复。"
+  },
+  "history.continue": {
+    "en": "Watched %{episode}",
+    "zh": "看到 %{episode}"
+  },
+  "history.open": {
+    "en": "Open details",
+    "zh": "打开详情"
   }
 }

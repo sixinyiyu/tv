@@ -1,0 +1,71 @@
+{
+  "_version": 2,
+  "channels.title": {
+    "en": "Home & channels",
+    "zh": "首页与频道"
+  },
+  "channels.home_source": {
+    "en": "Home source",
+    "zh": "首页来源"
+  },
+  "channels.home_source_hint": {
+    "en": "The home page is rendered from the selected media library plugin's Catalog.home()",
+    "zh": "首页内容由所选媒体库插件的 Catalog.home() 返回并动态渲染"
+  },
+  "channels.manage": {
+    "en": "Channels",
+    "zh": "频道管理"
+  },
+  "channels.manage_hint": {
+    "en": "Choose which channels appear in the top navigation",
+    "zh": "控制顶部导航显示哪些频道"
+  },
+  "channels.preview": {
+    "en": "Layout preview",
+    "zh": "布局预览"
+  },
+  "channels.preview_hint": {
+    "en": "Sections returned by the current plugin render by layout",
+    "zh": "当前插件返回的 Section 将按 layout 渲染"
+  },
+  "channels.fallback_title": {
+    "en": "Fallback",
+    "zh": "回退策略"
+  },
+  "channels.fallback": {
+    "en": "When a request fails or the device is offline the last cache is used; without a cache the built-in default layout (hero + posters) is shown",
+    "zh": "接口失败或离线时使用上次缓存；没有缓存则展示内置默认布局（hero + posters）"
+  },
+  "channels.empty": {
+    "en": "Nothing in this channel yet",
+    "zh": "该频道暂无内容"
+  },
+  "channels.unsupported": {
+    "en": "The current plugin does not provide this channel",
+    "zh": "当前插件暂不支持该频道"
+  },
+  "channels.sections_count": {
+    "en": "%{count} sections from the plugin",
+    "zh": "当前插件返回 %{count} 个区块"
+  },
+  "channels.no_source": {
+    "en": "No home source selected",
+    "zh": "未选择首页来源"
+  },
+  "channels.preview_empty": {
+    "en": "No preview data",
+    "zh": "暂无预览数据"
+  },
+  "channels.home": {
+    "en": "Home",
+    "zh": "首页"
+  },
+  "channels.countdown": {
+    "en": "Ends in %{time}",
+    "zh": "距结束 %{time}"
+  },
+  "channels.no_channels": {
+    "en": "The current plugin declares no channels",
+    "zh": "当前插件没有声明频道"
+  }
+}

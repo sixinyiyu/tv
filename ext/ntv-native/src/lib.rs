@@ -42,7 +42,8 @@ use nsh_core::prelude::*;
 
 pub use application::{builtins::BuiltinPlugin, runtime::PluginRef, web_meta::PageMeta};
 pub use domain::{
-    Appearance, BrowsePage, BuiltinSection, Capability, ConfigField, ConfigLevel, ConfigOption,
+    Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, ConfigField,
+    ConfigLevel, ConfigOption, PageAction, PageBenefit, PageChip, PageSort,
     Episode, Fact, FieldKind, GlassEffect, GlassSpec, LoginKind, LoginPoll, LoginSpec, LoginStatus,
     Media, MediaDetail, MediaKind, MediaPage, Person, PlayLine, PluginManifest, QrLogin, QrMatrix,
     Resolved, Season, Section, SectionLayout, ShapeSpec, SourceDetail, SourceFolder, SourceItem,
@@ -200,6 +201,23 @@ impl Catalog {
     pub async fn related(plugin: PluginRef, id: String) -> Result<Vec<Media>, String> {
         run!(plugin, "catalog.related", |p, s| catalog::related(
             &p, s, &id
+        ))
+    }
+
+    /// Returns the top-navigation channels the plugin declares (empty when it exports no `channels`).
+    pub async fn channels(plugin: PluginRef) -> Result<Vec<Channel>, String> {
+        run!(plugin, "catalog.channels", |p, s| catalog::channels(&p, s))
+    }
+
+    /// Returns a declarative catalog page (channel / topic / campaign) or null.
+    /// `options` is a JSON object string (for example `{"chip":"mystery","sort":"rating"}`).
+    pub async fn page(
+        plugin: PluginRef,
+        id: String,
+        options: String,
+    ) -> Result<Option<CatalogPage>, String> {
+        run!(plugin, "catalog.page", |p, s| catalog::page(
+            &p, s, &id, &options
         ))
     }
 }

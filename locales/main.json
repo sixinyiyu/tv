@@ -11,5 +11,33 @@
   "main.search": {
     "en": "Search",
     "zh": "搜索"
+  },
+  "main.tv": {
+    "en": "TV series",
+    "zh": "电视剧"
+  },
+  "main.movie": {
+    "en": "Movies",
+    "zh": "电影"
+  },
+  "main.variety": {
+    "en": "Variety",
+    "zh": "综艺"
+  },
+  "main.anime": {
+    "en": "Anime",
+    "zh": "动漫"
+  },
+  "main.kids": {
+    "en": "Kids",
+    "zh": "少儿"
+  },
+  "main.sports": {
+    "en": "Sports",
+    "zh": "体育"
+  },
+  "main.mine": {
+    "en": "Mine",
+    "zh": "我的"
   }
 }

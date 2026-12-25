@@ -87,8 +87,11 @@ pub struct Tile {
     pub title: String,
     #[serde(default)]
     pub icon: Option<String>,
-    #[serde(deserialize_with = "lenient::string")]
+    #[serde(default, deserialize_with = "lenient::string")]
     pub list: String,
+    /// Optional catalog page id (`catalog.page`) opened instead of a list.
+    #[serde(default, deserialize_with = "lenient::opt_string")]
+    pub page: Option<String>,
 }
 
 /// Key-value metadata row in a `facts` section.
@@ -188,10 +191,17 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
         }
         SectionLayout::Tiles => {
             s.tiles = parsed(items, |t: Tile| {
+                let title = clean(Some(t.title))?;
+                let list = clean(Some(t.list));
+                let page = clean(t.page);
+                if list.is_none() && page.is_none() {
+                    return None;
+                }
                 Some(Tile {
-                    title: clean(Some(t.title))?,
+                    title,
                     icon: clean(t.icon),
-                    list: clean(Some(t.list))?,
+                    list: list.unwrap_or_default(),
+                    page,
                 })
             });
             !s.tiles.is_empty()
@@ -275,7 +285,8 @@ mod tests {
             [Tile {
                 title: "动作".into(),
                 icon: Some("bolt".into()),
-                list: "action".into()
+                list: "action".into(),
+                page: None
             }]
         );
         assert_eq!(

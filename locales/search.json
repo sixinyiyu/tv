@@ -1,19 +1,39 @@
 {
   "_version": 2,
-  "search.placeholder": {
-    "en": "Movies, series, shows",
-    "zh": "电影、剧集、综艺"
-  },
-  "search.label": {
-    "en": "Search titles",
-    "zh": "搜索片名"
-  },
   "search.title": {
-    "en": "Search movies and series",
-    "zh": "搜索影视"
+    "en": "Search",
+    "zh": "搜索"
   },
-  "search.empty": {
+  "search.placeholder": {
+    "en": "Search movies, series, actors",
+    "zh": "搜索影片、剧集、演员"
+  },
+  "search.recent": {
+    "en": "Recent searches",
+    "zh": "最近搜索"
+  },
+  "search.clear_recent": {
+    "en": "Clear",
+    "zh": "清空"
+  },
+  "search.results": {
+    "en": "Results",
+    "zh": "搜索结果"
+  },
+  "search.empty_hint": {
+    "en": "Type a keyword to search",
+    "zh": "输入关键词开始搜索"
+  },
+  "search.not_found": {
     "en": "Nothing found",
-    "zh": "没有找到相关影视"
+    "zh": "没有找到相关内容"
+  },
+  "search.failed": {
+    "en": "Search failed",
+    "zh": "搜索失败"
+  },
+  "search.no_catalog": {
+    "en": "No catalog plugin is available",
+    "zh": "没有可用的目录插件"
   }
 }

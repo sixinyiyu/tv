@@ -1,27 +1,25 @@
-import { signal } from "nsh";
+// Phone root layout: bottom tab bar (首页 / 插件 / 设置); the home tab shows the dynamic home page or the
+// selected content channel via RootContent.
 import { t } from "../core/i18n";
-import { HomePage } from "../pages/home/HomePage";
-import { SettingsPage } from "../pages/settings/SettingsPage";
-import { Page, TabLayout, TabPane, type TabItem } from "../components/ui";
+import { rootTab, selectRootTab, type RootTab } from "../core/prefs";
+import { Page, TabLayout, type TabItem } from "../components/ui";
+import { RootContent } from "./RootContent";
 
-type TabId = "home" | "settings";
-
-const tabs = (): readonly TabItem<TabId>[] => [
+const tabs = (): readonly TabItem<RootTab>[] => [
   { id: "home", label: t("main.home"), icon: "home" },
+  { id: "plugins", label: t("plugins.title"), icon: "grid" },
   { id: "settings", label: t("settings.title"), icon: "gear" },
 ];
 
 export function PhoneLayout() {
-  const tab = signal<TabId>("home");
   return (
     <Page title={t("main.home")} bar="none">
-      <TabLayout items={tabs()} selected={tab()} onSelect={(id) => tab.set(id)}>
-        <TabPane active={tab() === "home"}>
-          <HomePage />
-        </TabPane>
-        <TabPane active={tab() === "settings"}>
-          <SettingsPage />
-        </TabPane>
+      <TabLayout
+        items={tabs()}
+        selected={rootTab() === "plugins" ? "plugins" : rootTab() === "settings" ? "settings" : "home"}
+        onSelect={(id) => selectRootTab(id)}
+      >
+        <RootContent />
       </TabLayout>
     </Page>
   );

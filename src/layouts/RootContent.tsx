@@ -1,0 +1,48 @@
+// The page area of every root layout: plugins / settings tabs, or (on the home tab) the dynamic home page
+// and the selected content channel.
+import { View } from "nsh";
+import { activeChannel, rootTab, type ChannelId } from "../core/prefs";
+import { ChannelPage } from "../pages/channel/ChannelPage";
+import { HistoryPage } from "../pages/history/HistoryPage";
+import { HomePage } from "../pages/home/HomePage";
+import { PluginsPage } from "../pages/plugins/PluginsPage";
+import { SearchPage } from "../pages/search/SearchPage";
+import { SettingsPage } from "../pages/settings/SettingsPage";
+
+export function RootContent() {
+  return (
+    <View class="min-h-0 flex-1">
+      <If
+        when={rootTab() === "plugins"}
+        else={
+          <If
+            when={rootTab() === "settings"}
+            else={
+              <If
+                when={rootTab() === "search"}
+                else={
+                  <If
+                    when={rootTab() === "history"}
+                    else={
+                      <If when={activeChannel() === "home"} else={<ChannelPage channel={activeChannel() as ChannelId} />}>
+                        <HomePage />
+                      </If>
+                    }
+                  >
+                    <HistoryPage />
+                  </If>
+                }
+              >
+                <SearchPage />
+              </If>
+            }
+          >
+            <SettingsPage />
+          </If>
+        }
+      >
+        <PluginsPage />
+      </If>
+    </View>
+  );
+}

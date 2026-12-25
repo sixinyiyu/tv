@@ -27,7 +27,7 @@ export function pressTransition(): ViewStyle {
 
 /** High-contrast focus ring class: crisp 3pt foreground ring on 10-foot TV, standard 2pt ring elsewhere. */
 export function focusRingClass(): string {
-  return isTv() ? "focus-visible:ring-[3px] focus-visible:ring-foreground" : "focus-visible:ring-2 focus-visible:ring-ring";
+  return isTv() ? "focus-visible:ring-[3px] focus-visible:ring-primary" : "focus-visible:ring-2 focus-visible:ring-ring";
 }
 
 /** Subtle 10-foot TV focus lift scale (`1.04` on artwork cards, `1.03` on chips/buttons); disabled off TV and under `reduceMotion()`. */

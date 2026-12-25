@@ -1,13 +1,14 @@
 // 播放页: wraps the native `ntv.player` component, resolves the episode's playback URL (Sources.resolve when
 // needed), shows a minimal control bar (play/pause, seek ±10s, prev/next, playlist) and writes watch history.
-import { computed, effect, resource, Scroll, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
+import { computed, effect, lifecycle, List, resource, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
 import type { MediaSubtitle, PlayMedia } from "ntv-player";
 import type { Resolved } from "ntv-native";
+import { AppImage } from "../../components/AppImage";
 import { NativePlayer } from "../../components/NativePlayer";
 import { Button, Empty, formFactor, GAP, IconButton, Page, Pressable, Spinner } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
-import { recordHistory } from "../../core/playback/history";
+import { findHistory, recordHistory, resumePosition } from "../../core/playback/history";
 import { isMagnetUrl, openMagnetStream, stopMagnetStream } from "../../core/playback/torrent";
 import {
   playbackSession,
@@ -38,7 +39,10 @@ export function PlayerPage() {
     activeTorrentHandle = null;
     if (handleId) void stopMagnetStream(handleId).catch(() => {});
   };
-  effect(() => () => stopTorrent());
+  effect(() => () => {
+    savePosition();
+    stopTorrent();
+  });
   const item = (): PlayItem | null => {
     const current = session();
     return current ? current.items[current.index] ?? null : null;
@@ -86,7 +90,9 @@ export function PlayerPage() {
         expiresAt: resolved?.expiresAt ?? null,
         subtitles,
       };
-      return { media, session: current, item: currentItem };
+      const history = untracked(() => findHistory(`${current.pluginId}:${current.mediaId}`));
+      const resumeAt = resumePosition(history, currentItem.episodeName);
+      return { media, session: current, item: currentItem, resumeAt };
     },
   );
 
@@ -111,6 +117,68 @@ export function PlayerPage() {
   const duration = signal(0);
   let playerRef: NativeComponentRef | undefined;
   let lastHistorySave = 0;
+  const background = signal(false);
+  const wasPlaying = signal(true);
+  let resumeKey: string | null = null;
+  let resumeTarget = 0;
+  let resumeWaiting = 0;
+  let resumeDeadline = 0;
+  let manualResume: number | null = null;
+
+  const playbackKey = (): string | null => {
+    const current = playback();
+    if (!current) return null;
+    return `${current.session.pluginId}:${current.session.mediaId}:${current.item.episodeUrl}`;
+  };
+
+  /** Picks the resume position for a newly opened media key (history on first open, saved time after background). */
+  const ensureResumeTarget = () => {
+    const current = playback();
+    const key = playbackKey();
+    if (!current || !key || resumeKey === key) return;
+    resumeKey = key;
+    resumeTarget = manualResume ?? current.resumeAt ?? 0;
+    manualResume = null;
+    resumeWaiting = 0;
+  };
+
+  const applyResume = () => {
+    const current = playback();
+    if (!current) return;
+    ensureResumeTarget();
+    if (resumeWaiting > 0 || resumeTarget <= 0.5) return;
+    resumeWaiting = resumeTarget;
+    resumeDeadline = Date.now() + 3000;
+    playerRef?.command("seek", resumeTarget);
+    currentTime.set(resumeTarget);
+    lastHistorySave = resumeTarget;
+  };
+
+  const savePosition = () => {
+    const time = currentTime();
+    const total = duration();
+    if (time > 0 || total > 0) saveHistory(time, total);
+  };
+
+  effect(() => {
+    const state = lifecycle();
+    if (state === "background") {
+      if (background()) return;
+      wasPlaying.set(!paused());
+      savePosition();
+      background.set(true);
+      return;
+    }
+    if (state === "active" && background()) {
+      manualResume = currentTime() > 0 ? currentTime() : null;
+      resumeKey = null;
+      resumeWaiting = 0;
+      background.set(false);
+      paused.set(!wasPlaying());
+      buffering.set(true);
+      error.set(null);
+    }
+  });
 
   const progressPercent = () => {
     const total = duration();
@@ -150,6 +218,10 @@ export function PlayerPage() {
     currentTime.set(0);
     duration.set(0);
     lastHistorySave = 0;
+    resumeKey = null;
+    resumeTarget = 0;
+    resumeWaiting = 0;
+    manualResume = null;
   };
   const nextEpisode = () => {
     const current = session();
@@ -160,13 +232,21 @@ export function PlayerPage() {
     if (current && current.index > 0) switchTo(current.index - 1);
   };
   const handleProgress = (event: { currentTime: number; duration: number }) => {
-    currentTime.set(event.currentTime);
     duration.set(event.duration);
+    if (playbackKey() && resumeKey !== playbackKey()) applyResume();
+    if (resumeWaiting > 0 && event.currentTime < resumeWaiting - 2) {
+      if (Date.now() < resumeDeadline) return;
+      resumeWaiting = 0;
+    } else if (resumeWaiting > 0) {
+      resumeWaiting = 0;
+    }
+    currentTime.set(event.currentTime);
     if (lastHistorySave === 0 || Math.abs(event.currentTime - lastHistorySave) >= 5 || event.currentTime < lastHistorySave) {
       saveHistory(event.currentTime, event.duration);
     }
   };
   const handleEnd = () => {
+    if (background()) return;
     const current = session();
     if (current && current.index + 1 < current.items.length) {
       switchTo(current.index + 1);
@@ -176,7 +256,7 @@ export function PlayerPage() {
     }
   };
   const leave = () => {
-    saveHistory(currentTime(), duration());
+    savePosition();
     nav.pop();
   };
 
@@ -193,11 +273,51 @@ export function PlayerPage() {
             </View>
           }
         >
-          {/* resolving */}
+          {/* NativePlayer is mounted immediately (without media) so libmpv/D3D initialization overlaps
+              URL resolution; the preparing overlay hides the empty surface until media is ready. */}
+          <If
+            when={!background()}
+            else={
+              <View class="flex-1 items-center justify-center">
+                <Spinner size="lg" tone="foreground" />
+              </View>
+            }
+          >
+            <NativePlayer
+              ref={(node) => {
+                playerRef = node;
+              }}
+              media={playback()?.media}
+              paused={paused()}
+              muted={muted()}
+              rate={rate()}
+              resizeMode="fit"
+              onLoad={() => applyResume()}
+              onProgress={handleProgress}
+              onBuffer={({ isBuffering }) => buffering.set(isBuffering)}
+              onEnd={handleEnd}
+              onError={({ message, code }) => {
+                if (!background()) error.set(message ?? code ?? t("common.failed"));
+              }}
+              class="flex-1"
+            />
+          </If>
+
+          {/* preparing / resolving */}
           <If when={playback.loading() && !playback()}>
-            <View class="flex-1 items-center justify-center gap-3">
-              <Spinner size="md" tone="muted" />
-              <Text class="text-[15px] text-muted-foreground">{t("playback.resolving")}</Text>
+            <View class="absolute inset-0 items-center justify-center">
+              <If when={session()?.media.backdrop ?? session()?.media.poster ?? null}>
+                {(src) => <AppImage src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" />}
+              </If>
+              <View class="absolute inset-0" style={{ backgroundColor: "rgba(0,0,0,0.68)" }} />
+              <View class="relative items-center gap-3 px-6">
+                <Spinner size="lg" tone="foreground" />
+                <Text class="text-[20px] font-bold text-foreground">{session()?.title ?? ""}</Text>
+                <If when={item()?.episodeName ?? null}>
+                  {(name) => <Text class="text-[14px] text-muted-foreground">{name()}</Text>}
+                </If>
+                <Text class="text-[13px] text-muted-foreground">{t("playback.resolving")}</Text>
+              </View>
             </View>
           </If>
 
@@ -214,22 +334,6 @@ export function PlayerPage() {
           <If when={playback() !== null && playback() !== undefined}>
             {() => (
               <>
-                <NativePlayer
-                  ref={(node) => {
-                    playerRef = node;
-                  }}
-                  media={playback()?.media}
-                  paused={paused()}
-                  muted={muted()}
-                  rate={rate()}
-                  resizeMode="fit"
-                  onProgress={handleProgress}
-                  onBuffer={({ isBuffering }) => buffering.set(isBuffering)}
-                  onEnd={handleEnd}
-                  onError={({ message, code }) => error.set(message ?? code ?? t("common.failed"))}
-                  class="flex-1"
-                />
-
                 {/* status overlays */}
                 <If when={buffering() && !error()}>
                   <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
@@ -377,39 +481,41 @@ export function PlayerPage() {
                             </View>
                             <IconButton icon="close" label={t("common.close")} variant="ghost" onPress={() => showPlaylist.set(false)} />
                           </View>
-                          <Scroll class="flex-1">
-                            <View class={`flex-col ${GAP.tight} p-3`}>
-                              <Each of={s().items} key={(item, index) => `${index}:${item.episodeUrl}`}>
-                                {(item, index) => (
-                                  <Pressable
-                                    onPress={() => {
-                                      selectPlaybackIndex(index());
-                                      showPlaylist.set(false);
-                                    }}
-                                    accessibilityLabel={item().episodeName}
-                                    class={`rounded-xl ${index() === s().index ? "bg-primary/10" : ""}`}
-                                  >
-                                    <View class="flex-row items-center gap-3 px-3 py-2.5">
-                                      <Text class="w-7 text-[13px] font-bold text-muted-foreground">
-                                        {String(index() + 1).padStart(2, "0")}
-                                      </Text>
-                                      <View class="min-w-0 flex-1 flex-col">
-                                        <Text class="text-[15px] font-semibold text-foreground line-clamp-1">
-                                          {item().episodeName}
-                                        </Text>
-                                        <Text class="text-[12px] text-muted-foreground line-clamp-1">
-                                          {item().sourceName} · {item().lineName}
-                                        </Text>
-                                      </View>
-                                      <If when={index() === s().index}>
-                                        <Text class="text-[12px] font-bold text-primary">{t("playback.now")}</Text>
-                                      </If>
-                                    </View>
-                                  </Pressable>
-                                )}
-                              </Each>
-                            </View>
-                          </Scroll>
+                          <List
+                            class="flex-1"
+                            each={s().items}
+                            keyExtractor={(item, index) => `${index}:${item.episodeUrl}`}
+                            estimatedItemSize={62}
+                            contentStyle={{ padding: 12, rowGap: 4 }}
+                          >
+                            {(item, index) => (
+                              <Pressable
+                                onPress={() => {
+                                  switchTo(index());
+                                  showPlaylist.set(false);
+                                }}
+                                accessibilityLabel={item().episodeName}
+                                class={`rounded-xl ${index() === s().index ? "bg-primary/10" : ""}`}
+                              >
+                                <View class="flex-row items-center gap-3 px-3 py-2.5">
+                                  <Text class="w-7 text-[13px] font-bold text-muted-foreground">
+                                    {String(index() + 1).padStart(2, "0")}
+                                  </Text>
+                                  <View class="min-w-0 flex-1 flex-col">
+                                    <Text class="text-[15px] font-semibold text-foreground line-clamp-1">
+                                      {item().episodeName}
+                                    </Text>
+                                    <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                                      {item().sourceName} · {item().lineName}
+                                    </Text>
+                                  </View>
+                                  <If when={index() === s().index}>
+                                    <Text class="text-[12px] font-bold text-primary">{t("playback.now")}</Text>
+                                  </If>
+                                </View>
+                              </Pressable>
+                            )}
+                          </List>
                         </View>
                       </View>
                     );

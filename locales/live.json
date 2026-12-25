@@ -1,0 +1,183 @@
+{
+  "_version": 2,
+  "live.title": {
+    "en": "Live TV",
+    "zh": "直播"
+  },
+  "live.sources": {
+    "en": "Live sources",
+    "zh": "直播源管理"
+  },
+  "live.sources_title": {
+    "en": "Live sources",
+    "zh": "直播源"
+  },
+  "live.added_count": {
+    "en": "%{count} live sources",
+    "zh": "已配置 %{count} 个直播源"
+  },
+  "live.open": {
+    "en": "Watch",
+    "zh": "打开直播"
+  },
+  "live.sources_empty": {
+    "en": "No live sources yet",
+    "zh": "还没有直播源"
+  },
+  "live.sources_empty_hint": {
+    "en": "Add an M3U / M3U8 playlist or an IPTV txt list to start watching",
+    "zh": "添加 M3U / M3U8 播放列表或 IPTV txt 地址即可开始观看"
+  },
+  "live.empty": {
+    "en": "No live sources",
+    "zh": "暂无直播源"
+  },
+  "live.empty_hint": {
+    "en": "Add an M3U / M3U8 playlist or an IPTV txt list in Live sources",
+    "zh": "请在直播源管理中配置 M3U / M3U8 或 IPTV txt 直播地址"
+  },
+  "live.add_source": {
+    "en": "Add live source",
+    "zh": "添加直播源"
+  },
+  "live.add": {
+    "en": "Add a live source",
+    "zh": "添加直播源"
+  },
+  "live.choose_plugin": {
+    "en": "Choose a live plugin",
+    "zh": "选择直播插件"
+  },
+  "live.no_plugins": {
+    "en": "No live plugin available",
+    "zh": "没有可用的直播插件"
+  },
+  "live.plugin_missing": {
+    "en": "The live plugin is missing",
+    "zh": "直播插件不存在或已删除"
+  },
+  "live.config_hint": {
+    "en": "Fill in the live source address; the playlist is parsed before saving",
+    "zh": "填写直播源地址，保存前会先解析频道"
+  },
+  "live.name": {
+    "en": "Name",
+    "zh": "名称"
+  },
+  "live.name_placeholder": {
+    "en": "For example: CCTV live",
+    "zh": "例如：央视频道"
+  },
+  "live.need_fields": {
+    "en": "Fill in the required fields first",
+    "zh": "请先填写必填项"
+  },
+  "live.test": {
+    "en": "Parse and preview",
+    "zh": "解析并预览"
+  },
+  "live.parsing": {
+    "en": "Parsing…",
+    "zh": "解析中…"
+  },
+  "live.parse_failed": {
+    "en": "Failed to parse the live source: %{reason}",
+    "zh": "解析直播源失败：%{reason}"
+  },
+  "live.duplicate": {
+    "en": "This live source has already been added",
+    "zh": "这个直播源已经添加过了"
+  },
+  "live.saved": {
+    "en": "Added live source \"%{name}\"",
+    "zh": "已添加直播源“%{name}”"
+  },
+  "live.preview_title": {
+    "en": "Parsed preview",
+    "zh": "解析结果"
+  },
+  "live.preview_summary": {
+    "en": "%{channels} channels in %{groups} groups",
+    "zh": "共 %{channels} 个频道，%{groups} 个分组"
+  },
+  "live.preview_more": {
+    "en": "and %{count} more channels",
+    "zh": "另有 %{count} 个频道"
+  },
+  "live.save": {
+    "en": "Save live source",
+    "zh": "保存直播源"
+  },
+  "live.edit": {
+    "en": "Edit",
+    "zh": "修改"
+  },
+  "live.refresh": {
+    "en": "Refresh",
+    "zh": "刷新"
+  },
+  "live.delete": {
+    "en": "Delete",
+    "zh": "删除"
+  },
+  "live.delete_confirm": {
+    "en": "Delete live source \"%{name}\"?",
+    "zh": "删除直播源“%{name}”？"
+  },
+  "live.delete_description": {
+    "en": "Its channels will no longer be available. Other live sources are not affected.",
+    "zh": "删除后该直播源的频道将不再可用，不影响其它直播源。"
+  },
+  "live.status_ok": {
+    "en": "%{channels} channels in %{groups} groups",
+    "zh": "%{channels} 个频道，%{groups} 个分组"
+  },
+  "live.status_failed": {
+    "en": "Failed to load: %{reason}",
+    "zh": "加载失败：%{reason}"
+  },
+  "live.loading": {
+    "en": "Loading channels…",
+    "zh": "正在加载频道…"
+  },
+  "live.load_failed": {
+    "en": "Failed to load the live source: %{reason}",
+    "zh": "加载直播源失败：%{reason}"
+  },
+  "live.search_placeholder": {
+    "en": "Search channels",
+    "zh": "搜索频道"
+  },
+  "live.no_channels": {
+    "en": "No matching channels",
+    "zh": "没有匹配的频道"
+  },
+  "live.choose_channel": {
+    "en": "Choose a channel to watch",
+    "zh": "选择一个频道开始播放"
+  },
+  "live.ungrouped": {
+    "en": "Other",
+    "zh": "其它"
+  },
+  "live.lines": {
+    "en": "Lines",
+    "zh": "线路"
+  },
+  "live.lines_count": {
+    "en": "%{count} lines",
+    "zh": "%{count} 条线路"
+  },
+  "live.buffering": {
+    "en": "Buffering…",
+    "zh": "缓冲中…"
+  },
+  "live.prev_channel": {
+    "en": "Previous channel",
+    "zh": "上一个频道"
+  },
+  "live.next_channel": {
+    "en": "Next channel",
+    "zh": "下一个频道"
+  }
+}

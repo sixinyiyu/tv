@@ -63,7 +63,32 @@ export function removeHistory(key: string): void {
   store.update((list) => list.filter((item) => item.key !== key));
 }
 
+/** Removes history entries created by a deleted catalog plugin (e.g. a TVBox virtual home source). */
+export function removeHistoryByPlugin(pluginId: string): void {
+  store.update((list) => {
+    const next = list.filter((item) => item.pluginId !== pluginId);
+    return next.length === list.length ? list : next;
+  });
+}
+
 /** Clears all watch history. */
 export function clearHistory(): void {
   if (store.get().length > 0) store.set([]);
+}
+
+/** The watch-history entry for a media key, or null. */
+export function findHistory(key: string): HistoryEntry | null {
+  return store.get().find((item) => item.key === key) ?? null;
+}
+
+/**
+ * Where to resume the current episode: only the same episode's entry counts, and a nearly
+ * finished or barely started entry starts from the beginning.
+ */
+export function resumePosition(entry: HistoryEntry | null, episodeName?: string): number {
+  if (!entry) return 0;
+  if (entry.episodeName && entry.episodeName !== episodeName) return 0;
+  if (!Number.isFinite(entry.progress) || entry.progress <= 5) return 0;
+  if (entry.duration > 0 && (entry.progress >= entry.duration - 5 || entry.progress / entry.duration >= 0.95)) return 0;
+  return entry.progress;
 }

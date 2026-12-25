@@ -2,7 +2,9 @@
 // a new instance, and turning a stored source record into its plugin info.
 import { TvBox } from "ntv-native";
 import { validateSourceInstance, type PluginInfo } from "../plugins";
-import { listPlugins } from "../plugins";
+import { homeCatalogPref, listPlugins, removeHomeCache, setHomeCatalogPref } from "../plugins";
+import { removeHistoryByPlugin } from "../playback/history";
+import { clearPlayback, playbackSession } from "../playback/session";
 import { canonicalTvBoxApi } from "./tvbox";
 import {
   addPlaybackSource,
@@ -112,6 +114,23 @@ export async function importTvBoxConfig(
     stores: plan.stores,
     storeFailures: plan.storeFailures,
   };
+}
+
+/**
+ * Removes a playback source and the derived data of its virtual TVBox catalog: home cache, catalog
+ * history, home-source preference and an active playback session using that source. Douban and
+ * other catalog histories are not touched.
+ */
+export function deletePlaybackSource(id: string): void {
+  const record = findPlaybackSource(id);
+  if (!record) return;
+  const virtualCatalogId = `tvbox:${id}`;
+  removePlaybackSource(id);
+  removeHomeCache(virtualCatalogId);
+  removeHistoryByPlugin(virtualCatalogId);
+  if (homeCatalogPref() === virtualCatalogId) setHomeCatalogPref("");
+  const active = playbackSession();
+  if (active?.items.some((item) => item.sourceId === id)) clearPlayback();
 }
 
 /** Validates a new source instance (test connection) and saves it when it passes. */

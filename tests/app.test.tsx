@@ -3,7 +3,16 @@ import { expect, open, test } from "nsh/test";
 test("skeleton app renders the home shell", async () => {
   const app = await open("../App.tsx", { locale: "zh-CN" });
   await app.waitFor("首页");
-  expect(app.count("role:tab")).toBe(3);
+  expect(app.count("role:tab")).toBe(4);
+  expect(app.shows("直播")).toBe(true);
+});
+
+test("live tab shows the add-live-source empty state", async () => {
+  const app = await open("../App.tsx", { locale: "zh-CN" });
+  await app.waitFor("首页");
+  await app.press("role:tab[直播]");
+  await app.waitFor("暂无直播源");
+  expect(app.shows("添加直播源")).toBe(true);
 });
 
 test("desktop window has a draggable title bar", async () => {

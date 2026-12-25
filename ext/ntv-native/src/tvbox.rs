@@ -9,6 +9,7 @@ use std::{
     rc::Rc,
 };
 
+use base64::Engine;
 use futures::future::join_all;
 use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,15 @@ pub struct TvBoxStoreFailure {
     pub reason: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, JsObject, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TvBoxProbe {
+    pub id: String,
+    pub has_items: bool,
+    pub ok: bool,
+    pub reason: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, JsObject, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TvBoxFetchResult {
@@ -59,6 +69,25 @@ pub struct TvBox;
 
 #[module]
 impl TvBox {
+    /// Probes catalog list IDs (`latest`, `type:<id>`) concurrently and reports whether each returns items.
+    pub async fn probe_channels(api: String, ids: Vec<String>) -> Result<Vec<TvBoxProbe>, String> {
+        let base = normalize_api(&api)?;
+        let work = move |services: Services| -> futures::future::LocalBoxFuture<
+            'static,
+            Result<Vec<TvBoxProbe>, String>,
+        > {
+            Box::pin(async move { probe_channels_inner(base, ids, services.fetcher).await })
+        };
+        worker::start(nsh_core::data_dir());
+        worker::run(
+            "tvbox.probe_channels".to_owned(),
+            crate::infrastructure::http::engine(),
+            CancelToken::default(),
+            work,
+        )
+        .await?
+    }
+
     /// Downloads a TVBox single/multi-store config and returns only normalized `type: 0/1` sites.
     pub async fn fetch_sites(url: String) -> Result<TvBoxFetchResult, String> {
         let start = url.trim().to_owned();
@@ -95,7 +124,10 @@ async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<String, Str
     let mut current = start.trim().to_owned();
     for _ in 0..=MAX_REDIRECTS {
         let reply = fetcher
-            .send(Request::get(current.clone(), Vec::new()))
+            .send(Request::get(
+                current.clone(),
+                vec![("User-Agent".to_owned(), "okhttp/4.12.0".to_owned())],
+            ))
             .await
             .map_err(error_text)?;
         if (300..400).contains(&reply.status) {
@@ -119,6 +151,9 @@ async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<String, Str
         if reply.body.len() > MAX_CONFIG_BYTES {
             return Err("config_too_large".to_owned());
         }
+        if let Some(text) = extract_image_config(&reply.body) {
+            return Ok(text);
+        }
         let text = String::from_utf8_lossy(&reply.body).into_owned();
         if text.trim().is_empty() {
             return Err("empty_config".to_owned());
@@ -126,6 +161,41 @@ async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<String, Str
         return Ok(text);
     }
     Err("too_many_redirects".to_owned())
+}
+
+/// TVBox image configs (e.g. `饭太硬.cc/tv` and `.bmp` links) are a JPEG/BMP/PNG with the
+/// base64-encoded JSON appended after the image bytes, separated by `**`.
+fn extract_image_config(bytes: &[u8]) -> Option<String> {
+    let is_image = bytes.starts_with(&[0xff, 0xd8])
+        || bytes.starts_with(b"\x89PNG")
+        || bytes.starts_with(b"BM")
+        || bytes.starts_with(b"GIF8");
+    if !is_image {
+        return None;
+    }
+    let mut from = 0;
+    while let Some(offset) = bytes[from..].windows(2).position(|w| w == b"**") {
+        let tail_start = from + offset + 2;
+        let compact: Vec<u8> = bytes[tail_start..]
+            .iter()
+            .copied()
+            .filter(|b| !b.is_ascii_whitespace())
+            .collect();
+        if let Ok(decoded) = base64::engine::general_purpose::STANDARD
+            .decode(&compact)
+            .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&compact))
+        {
+            let text = String::from_utf8_lossy(&decoded)
+                .trim_start_matches('\u{feff}')
+                .trim()
+                .to_owned();
+            if text.starts_with('{') || text.starts_with('[') {
+                return Some(text);
+            }
+        }
+        from = tail_start;
+    }
+    None
 }
 
 /// Removes `//` / `/* */` comments outside JSON strings.
@@ -339,6 +409,122 @@ async fn fetch_and_parse(fetcher: Rc<dyn Fetcher>, url: String) -> Result<Extrac
     Ok(extract_config(&raw))
 }
 
+fn normalize_api(raw: &str) -> Result<String, String> {
+    let base = raw.trim().split(['?', '#']).next().unwrap_or("").trim();
+    let mut url = Url::parse(base).map_err(|_| "invalid_url".to_owned())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("invalid_url".to_owned());
+    }
+    let segments: Vec<String> = url
+        .path_segments()
+        .map(|parts| {
+            parts
+                .filter(|part| !part.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut kept = Vec::new();
+    let mut index = 0;
+    while index < segments.len() {
+        if segments[index].eq_ignore_ascii_case("at") && index + 1 < segments.len() {
+            index += 2;
+            continue;
+        }
+        kept.push(segments[index].clone());
+        index += 1;
+    }
+    let path = if kept.is_empty() {
+        "/".to_owned()
+    } else {
+        format!("/{}/", kept.join("/"))
+    };
+    url.set_path(&path);
+    url.set_query(None);
+    url.set_fragment(None);
+    Ok(url.to_string())
+}
+
+fn list_query(base: &str, action: &str, id: &str) -> String {
+    let type_id = id
+        .strip_prefix("type:")
+        .or_else(|| id.strip_prefix("type-"))
+        .filter(|value| !value.is_empty() && value.chars().all(|ch| ch.is_ascii_digit()));
+    match type_id {
+        Some(type_id) => format!("{base}?ac={action}&t={type_id}&pg=1"),
+        None => format!("{base}?ac={action}&pg=1"),
+    }
+}
+
+fn has_items(text: &str) -> Result<bool, String> {
+    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+    if trimmed.starts_with('{') {
+        let value: Value =
+            serde_json::from_str(trimmed).map_err(|_| "invalid_response".to_owned())?;
+        if let Some(code) = value.get("code").and_then(Value::as_i64)
+            && code != 1
+        {
+            return Err(format!("code {code}"));
+        }
+        return Ok(value
+            .get("list")
+            .and_then(Value::as_array)
+            .is_some_and(|items| !items.is_empty()));
+    }
+    if trimmed.starts_with('<') {
+        return Ok(trimmed.contains("<video"));
+    }
+    Err("invalid_response".to_owned())
+}
+
+async fn probe_one(fetcher: Rc<dyn Fetcher>, base: &str, id: String) -> TvBoxProbe {
+    let mut saw_valid = false;
+    let mut last_error = None;
+    for action in ["videolist", "detail"] {
+        let url = list_query(base, action, &id);
+        match fetch_text(fetcher.clone(), &url).await {
+            Ok(text) => match has_items(&text) {
+                Ok(true) => {
+                    return TvBoxProbe {
+                        id,
+                        has_items: true,
+                        ok: true,
+                        reason: None,
+                    };
+                }
+                Ok(false) => saw_valid = true,
+                Err(reason) => last_error = Some(reason),
+            },
+            Err(reason) => last_error = Some(reason),
+        }
+    }
+    TvBoxProbe {
+        id,
+        has_items: false,
+        ok: saw_valid,
+        reason: if saw_valid { None } else { last_error },
+    }
+}
+
+async fn probe_channels_inner(
+    base: String,
+    ids: Vec<String>,
+    fetcher: Rc<dyn Fetcher>,
+) -> Result<Vec<TvBoxProbe>, String> {
+    let mut out = Vec::with_capacity(ids.len());
+    for batch in ids.chunks(FETCH_CONCURRENCY) {
+        let results = join_all(batch.iter().map(|id| {
+            let fetcher = fetcher.clone();
+            let base = base.clone();
+            let id = id.clone();
+            async move { probe_one(fetcher, &base, id).await }
+        }))
+        .await;
+        out.extend(results);
+    }
+    Ok(out)
+}
+
 async fn fetch_sites_inner(
     start: String,
     fetcher: Rc<dyn Fetcher>,
@@ -414,6 +600,43 @@ async fn fetch_sites_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn probe_queries_and_item_detection() {
+        assert_eq!(
+            list_query(
+                "https://a.example/api.php/provide/vod/",
+                "videolist",
+                "type:30"
+            ),
+            "https://a.example/api.php/provide/vod/?ac=videolist&t=30&pg=1"
+        );
+        assert_eq!(
+            list_query("https://a.example/api.php/provide/vod/", "detail", "latest"),
+            "https://a.example/api.php/provide/vod/?ac=detail&pg=1"
+        );
+        assert!(has_items(r#"{"code":1,"list":[{"vod_id":1}]}"#).unwrap());
+        assert!(!has_items(r#"{"code":1,"list":[]}"#).unwrap());
+        assert!(has_items(r#"<rss><list><video id="1"/></list></rss>"#).unwrap());
+        assert!(has_items(r#"{"code":0,"msg":"bad"}"#).is_err());
+        assert_eq!(
+            normalize_api(" https://a.example/api.php/provide/vod/at/xml/?ac=list ").unwrap(),
+            "https://a.example/api.php/provide/vod/"
+        );
+    }
+
+    #[test]
+    fn extracts_base64_config_appended_to_an_image() {
+        let json =
+            r#"{"sites":[{"name":"甲","type":1,"api":"https://a.example/api.php/provide/vod/"}]}"#;
+        let encoded = base64::engine::general_purpose::STANDARD.encode(json);
+        let mut image = vec![0xff, 0xd8, 0xff, 0xd9, b'x', b'y'];
+        image.extend_from_slice(b"**");
+        image.extend_from_slice(encoded.as_bytes());
+        let text = extract_image_config(&image).expect("image config");
+        assert_eq!(text, json);
+        assert!(extract_image_config(b"{\"sites\":[]}").is_none());
+    }
 
     #[test]
     fn parses_jsonc_and_keeps_only_type_0_1_http_sites() {

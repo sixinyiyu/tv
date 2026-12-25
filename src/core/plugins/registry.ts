@@ -4,6 +4,7 @@ import {
   Catalog,
   Plugins,
   Sources,
+  TvBox,
   type BuiltinPlugin,
   type Capability,
   type CatalogPage,
@@ -30,6 +31,7 @@ import {
 } from "../lib/plugin-index";
 import { fetchPluginIndex, fetchPluginSource, PluginDownloadError } from "../lib/plugin-source";
 import { playbackSources } from "../sources/store";
+import { saveHomeCache } from "./home-cache";
 import {
   addPluginRepository,
   hasRepository,
@@ -205,6 +207,16 @@ export function loadHomeSections(plugin: PluginInfo, signal?: AbortSignal): Prom
   return Catalog.home(createPluginRef(plugin, signal));
 }
 
+/** Warms the home cache for a newly selected catalog so switching is instant when it finishes first. */
+export async function prefetchHomeCatalog(plugin: PluginInfo): Promise<void> {
+  try {
+    const sections = await loadHomeSections(plugin);
+    saveHomeCache(plugin.id, sections);
+  } catch {
+    // The home page will retry and show its own skeleton/error state.
+  }
+}
+
 /** Calls `catalog.list()` on `plugin`. */
 export function loadCatalogList(
   plugin: PluginInfo,
@@ -352,6 +364,16 @@ export function createSourceRef(plugin: PluginInfo, config: Record<string, strin
   return { source: plugin.source, config, cancel: ticket, language: uiLanguage() };
 }
 
+/** A PluginRef for a live source instance (its own config) with a fresh cancellation ticket. */
+export function createLiveRef(plugin: PluginInfo, config: Record<string, string>, signal?: AbortSignal): PluginRef {
+  const ticket = nextTicket();
+  if (signal) {
+    if (signal.aborted) Plugins.cancel(ticket);
+    else signal.addEventListener("abort", () => Plugins.cancel(ticket), { once: true });
+  }
+  return { source: plugin.source, config, cancel: ticket, language: uiLanguage() };
+}
+
 /** Calls `catalog.detail()` on `plugin`. */
 export function loadMediaDetail(plugin: PluginInfo, id: string, signal?: AbortSignal): Promise<MediaDetail | null> {
   return Catalog.detail(createPluginRef(plugin, signal), id);
@@ -405,6 +427,19 @@ export function resolveSourceUrl(
   signal?: AbortSignal,
 ): Promise<Resolved | null> {
   return Sources.resolve(createSourceRef(plugin, config, signal), url);
+}
+
+/** Whether `plugin` is a virtual TVBox/MacCMS catalog backed by an imported playback source. */
+export function isTvBoxCatalog(plugin: PluginInfo): boolean {
+  return plugin.id.startsWith("tvbox:") && Boolean(plugin.config?.api?.trim());
+}
+
+/** Probes TVBox list ids through the native concurrent probe; returns `null` for non-TVBox plugins. */
+export async function probeTvBoxLists(plugin: PluginInfo, ids: string[]): Promise<Map<string, boolean> | null> {
+  const api = plugin.config?.api?.trim();
+  if (!isTvBoxCatalog(plugin) || !api || ids.length === 0) return null;
+  const results = await TvBox.probeChannels(api, ids);
+  return new Map(results.map((item) => [item.id, item.ok && item.hasItems]));
 }
 
 /** Calls `catalog.channels()` on `plugin` (empty when the plugin declares none). */

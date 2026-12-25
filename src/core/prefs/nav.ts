@@ -3,7 +3,7 @@
 import { signal } from "nsh";
 
 /** The root sections of the phone's bottom tab bar. */
-export type RootTab = "home" | "plugins" | "settings" | "search" | "history";
+export type RootTab = "home" | "live" | "plugins" | "settings" | "search" | "history";
 
 /** A content channel id declared by the current catalog plugin (besides 首页). */
 export type ChannelId = string;
@@ -11,7 +11,7 @@ export type ChannelId = string;
 /** What the home tab currently shows: the dynamic home page or one content channel. */
 export type HomeView = "home" | ChannelId;
 
-export type SettingsSection = "general" | "channels" | "sources" | "about";
+export type SettingsSection = "general" | "channels" | "sources" | "live" | "about";
 
 const tab = signal<RootTab>("home");
 const channel = signal<HomeView>("home");

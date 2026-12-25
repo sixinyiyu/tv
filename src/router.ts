@@ -43,6 +43,11 @@ export type Route =
 
 export const rootStack = createNavStack<Route>([{ name: "main" }]);
 
+/** Whether the root layout (home/live/etc.) is the top page, so pushed player pages do not coexist with it. */
+export function mainRouteIsTop(routes: readonly Route[]): boolean {
+  return routes.length <= 1 || routes[routes.length - 1]?.name === "main";
+}
+
 export const nav = {
   push(route: Route) {
     rootStack.push(route);
@@ -66,6 +71,8 @@ export const nav = {
     rootStack.push({ name: "episodes", pluginId, mediaId, title });
   },
   openPlayer() {
+    const routes = rootStack.routes();
+    if (routes[routes.length - 1]?.name === "player") return;
     rootStack.push({ name: "player" });
   },
   openPlaylist() {

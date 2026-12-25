@@ -1,7 +1,7 @@
 // The dynamic home page: sections come from the chosen media library (`catalog`) plugin's `Catalog.home()`.
 // On TV/tablet/desktop the channels live in the top navigation; on phone a compact brand row + channel chips
 // sit above the content. The last successful result is cached locally and shown while loading or on failure.
-import { computed, effect, resource, Scroll, signal, Text, View } from "nsh";
+import { computed, List, resource, Scroll, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
 import type { Media, Section } from "ntv-native";
 import { EndOfList } from "../../components/EndOfList";
@@ -12,16 +12,17 @@ import { errorMessage } from "../../core/lib";
 import {
   cachedHomeSections,
   homeCatalog,
+  isTvBoxCatalog,
   loadHomeSections,
+  probeTvBoxLists,
   missingSettings,
   pluginConfigOf,
   saveHomeCache,
 } from "../../core/plugins";
-import { activeChannel, enabledChannels, selectChannel, selectRootTab } from "../../core/prefs";
+import { activeChannel, enabledChannels, probeCatalogPref, selectChannel, selectRootTab } from "../../core/prefs";
 import {
   Button,
   Card,
-  Centered,
   Empty,
   formFactor,
   GAP,
@@ -30,17 +31,19 @@ import {
   IconButton,
   PAD_X,
   Pressable,
-  Spinner,
+  Skeleton,
   TabBarSpacer,
 } from "../../components/ui";
 import { watchHistory, type HistoryEntry } from "../../core/playback/history";
-import { nav, rootStack } from "../../router";
+import { mainRouteIsTop, nav, rootStack } from "../../router";
 import { sectionKey, visibleSections } from "./logic";
 
 interface HomeSource {
   plugin: NonNullable<ReturnType<typeof homeCatalog>>;
   /** The plugin's saved settings, so saving them reloads the sections. */
   config: string;
+  /** Whether to hide empty TVBox/MacCMS list rows before rendering. */
+  probe: boolean;
 }
 
 function ChannelChip(props: { label: string; active: boolean; onPress: () => void }) {
@@ -146,23 +149,57 @@ function DefaultHomeFallback(props: { onPlugins: () => void; onRetry?: () => voi
   );
 }
 
-const INITIAL_HOME_ROWS = 4;
-const HOME_ROW_BATCH = 4;
-const HOME_PRELOAD_PX = 700;
+function HomePageSkeleton() {
+  const heroHeight = () => (formFactor() === "phone" ? 200 : formFactor() === "tv" ? 348 : 256);
+  return (
+    <View class={`flex-col ${GAP.section} py-4`} accessibilityElementsHidden>
+      <View class={gutterX()}>
+        <Skeleton class="w-full rounded-(--radius)" style={{ height: heroHeight() }} />
+      </View>
+      <Each of={[0, 1]} key="index">
+        {(_, index) => (
+          <View class={`flex-col ${GAP.compact}`}>
+            <View class={`flex-row items-center justify-between ${gutterX()}`}>
+              <Skeleton class="h-5" style={{ width: index() === 0 ? 120 : 96 }} round />
+            </View>
+            <View class="flex-row gap-3 overflow-hidden px-2">
+              <Each of={[0, 1, 2, 3, 4, 5]} key="index">
+                {() => (
+                  <View class="shrink-0 flex-col gap-1.5" style={{ width: posterSize().w }}>
+                    <Skeleton class="rounded-(--radius-artwork)" style={{ width: posterSize().w, height: posterSize().h }} />
+                    <Skeleton class="h-3 w-3/4" round />
+                  </View>
+                )}
+              </Each>
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
 
 export function HomePage() {
   const catalog = computed(() => homeCatalog(uiLanguage()));
-  const visibleRows = signal(INITIAL_HOME_ROWS);
 
   const source = computed<HomeSource | null>(() => {
     const plugin = catalog();
     if (!plugin || missingSettings(plugin).length > 0) return null;
-    return { plugin, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)) };
+    return { plugin, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)), probe: probeCatalogPref() };
   });
 
   const home = resource<HomeSource | null, Section[] | null>(source, async (input, info) => {
     if (!input) return null;
-    const sections = await loadHomeSections(input.plugin, info.signal);
+    let sections = await loadHomeSections(input.plugin, info.signal);
+    if (input.probe && isTvBoxCatalog(input.plugin)) {
+      const ids = [...new Set(sections.map((section) => (section.list == null ? "" : String(section.list))).filter(Boolean))];
+      try {
+        const probed = await probeTvBoxLists(input.plugin, ids);
+        if (probed) sections = sections.filter((section) => section.list == null || probed.get(String(section.list)) === true);
+      } catch {
+        // Keep the declared rows when probing itself is unavailable.
+      }
+    }
     saveHomeCache(input.plugin.id, sections);
     return sections;
   });
@@ -178,6 +215,13 @@ export function HomePage() {
     }
     return [];
   };
+  // Keep a stable array identity between unrelated renders: List treats a new snapshot identity as a data reset.
+  // A plugin with missing setup never shows cached rows while its setup card is on screen.
+  const rows = computed(() => {
+    const plugin = catalog();
+    if (!plugin || missingSettings(plugin).length > 0) return [];
+    return sections();
+  });
 
   const openList = (listId: string, title: string) => {
     const plugin = catalog();
@@ -191,173 +235,154 @@ export function HomePage() {
     const plugin = catalog();
     if (plugin) nav.openCatalogPage(plugin.id, pageId, title);
   };
-  // Start with the first few rows only; additional rows mount (and fetch their first page) as the
-  // user scrolls, so the home screen does not load every poster row up front.
-  effect(() => {
-    source();
-    visibleRows.set(INITIAL_HOME_ROWS);
-  });
-  const showMoreRows = () => {
-    const total = sections().length;
-    if (visibleRows() < total) visibleRows.update((count) => Math.min(total, count + HOME_ROW_BATCH));
-  };
-  const handleScroll = (event: { offset: { y: number }; contentSize: { height: number }; size: { height: number } }) => {
-    const remaining = event.contentSize.height - (event.offset.y + event.size.height);
-    if (remaining <= HOME_PRELOAD_PX) showMoreRows();
-  };
+
   // Keep the home data in memory, but release its image-heavy view tree while a pushed page is
   // covering it (NavStack keeps pages mounted); returning re-mounts it from the retained sections.
-  const visibleOnTop = () => {
-    const routes = rootStack.routes();
-    return routes.length <= 1 || routes[routes.length - 1]?.name === "main";
-  };
+  const visibleOnTop = () => mainRouteIsTop(rootStack.routes());
   const refresh = () => home.refetch();
   const goPlugins = () => selectRootTab("plugins");
   const history = () => watchHistory().slice(0, 8);
   const phone = () => formFactor() === "phone";
   const headingSize = () => (formFactor() === "tv" ? 27 : 21);
+  const contentStyle = computed(() => ({ paddingTop: 16, paddingBottom: 24, rowGap: 24 }));
 
-  return (
-    <If when={visibleOnTop()} else={<View class="flex-1" />}>
-      <Scroll class="flex-1" onScroll={handleScroll} scrollEventThrottle={100}>
-      <View class={`flex-1 ${GAP.section} py-4`}>
-        <If when={phone()}>
-          <View class={`flex-col ${GAP.compact}`}>
-            <View class={`flex-row items-center justify-between ${gutterX()}`}>
-              <View class="flex-row items-center gap-2">
-                <View class="size-8 items-center justify-center rounded-xl bg-primary">
-                  <Icon name="play" tone="on-primary" />
-                </View>
-                <Text class="text-[21px] font-bold text-foreground">LeTV</Text>
-              </View>
-              <View class="flex-row items-center gap-1">
-                <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
-                <IconButton icon="history" label={t("history.title")} variant="ghost" onPress={() => selectRootTab("history")} />
-                <IconButton icon="refresh" label={t("common.refresh")} variant="ghost" onPress={refresh} />
-              </View>
-            </View>
-            <Scroll horizontal class="w-full" scrollbar={false}>
-              <View class={`flex-row ${GAP.compact} ${PAD_X.container} py-1`}>
-                <ChannelChip
-                  label={t("channels.home")}
-                  active={activeChannel() === "home"}
-                  onPress={() => selectChannel("home")}
-                />
-                <Each of={enabledChannels()} key={(channel) => channel.id}>
-                  {(channel) => (
-                    <ChannelChip
-                      label={channel().title}
-                      active={activeChannel() === channel().id}
-                      onPress={() => selectChannel(channel().id)}
-                    />
-                  )}
-                </Each>
-              </View>
-            </Scroll>
-          </View>
-        </If>
-
-        <If when={!phone()}>
+  const homeHeader = () => (
+    <View class={`flex-col ${GAP.section}`}>
+      <If when={phone()}>
+        <View class={`flex-col ${GAP.compact}`}>
           <View class={`flex-row items-center justify-between ${gutterX()}`}>
-            <View class="min-w-0 flex-1 flex-row items-center gap-2">
-              <Text class="font-bold text-foreground" style={{ fontSize: headingSize() }}>
-                {t("main.home")}
-              </Text>
-              <If when={catalog()?.name ?? null}>
-                {(name) => <Text class="min-w-0 shrink text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
-              </If>
+            <View class="flex-row items-center gap-2">
+              <View class="size-8 items-center justify-center rounded-xl bg-primary">
+                <Icon name="play" tone="on-primary" />
+              </View>
+              <Text class="text-[21px] font-bold text-foreground">LeTV</Text>
             </View>
-            <IconButton icon="refresh" label={t("common.refresh")} variant="ghost" onPress={refresh} />
+            <View class="flex-row items-center gap-1">
+              <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
+              <IconButton icon="history" label={t("history.title")} variant="ghost" onPress={() => selectRootTab("history")} />
+              <IconButton icon="refresh" label={t("common.refresh")} variant="ghost" onPress={refresh} />
+            </View>
           </View>
-        </If>
+          <Scroll horizontal class="w-full" scrollbar={false}>
+            <View class={`flex-row ${GAP.compact} ${PAD_X.container} py-1`}>
+              <ChannelChip
+                label={t("channels.home")}
+                active={activeChannel() === "home"}
+                onPress={() => selectChannel("home")}
+              />
+              <Each of={enabledChannels()} key={(channel) => channel.id}>
+                {(channel) => (
+                  <ChannelChip
+                    label={channel().title}
+                    active={activeChannel() === channel().id}
+                    onPress={() => selectChannel(channel().id)}
+                  />
+                )}
+              </Each>
+            </View>
+          </Scroll>
+        </View>
+      </If>
 
-        <If when={history().length > 0}>
-          <ContinueRow
-            entries={history()}
-            onOpen={(entry) => nav.openDetail(entry.pluginId, entry.mediaId, entry.title)}
-          />
-        </If>
+      <If when={!phone()}>
+        <View class={`flex-row items-center justify-between ${gutterX()}`}>
+          <View class="min-w-0 flex-1 flex-row items-center gap-2">
+            <Text class="font-bold text-foreground" style={{ fontSize: headingSize() }}>
+              {t("main.home")}
+            </Text>
+            <If when={catalog()?.name ?? null}>
+              {(name) => <Text class="min-w-0 shrink text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
+            </If>
+          </View>
+          <IconButton icon="refresh" label={t("common.refresh")} variant="ghost" onPress={refresh} />
+        </View>
+      </If>
 
-        <If when={!catalog()} else={<Content />}>
-          <DefaultHomeFallback onPlugins={goPlugins} />
-        </If>
-      </View>
-        <If when={phone()}>
-          <TabBarSpacer />
-        </If>
-      </Scroll>
-    </If>
-  );
+      <If when={history().length > 0}>
+        <ContinueRow
+          entries={history()}
+          onOpen={(entry) => nav.openDetail(entry.pluginId, entry.mediaId, entry.title)}
+        />
+      </If>
 
-  function Content() {
-    const plugin = () => catalog();
-    return (
-      <>
-        <If when={!!plugin() && missingSettings(plugin()!).length > 0}>
+      <If when={!catalog()}>
+        <DefaultHomeFallback onPlugins={goPlugins} />
+      </If>
+
+      <If when={!!catalog()}>
+        <If when={missingSettings(catalog()!).length > 0}>
           <View class={gutterX()}>
             <Card padded>
               <View class={`flex-col ${GAP.compact}`}>
                 <Text class="text-[15px] font-semibold text-foreground">{t("plugins.needs_setup")}</Text>
-                <Text class="text-[13px] text-muted-foreground">{plugin()?.name ?? ""}</Text>
+                <Text class="text-[13px] text-muted-foreground">{catalog()?.name ?? ""}</Text>
                 <Button label={t("plugins.config.title")} icon="gear" variant="secondary" onPress={goPlugins} />
               </View>
             </Card>
           </View>
         </If>
 
-        <If when={!!plugin() && missingSettings(plugin()!).length === 0}>
+        <If when={missingSettings(catalog()!).length === 0}>
           <If
-            when={home.loading() && sections().length === 0}
+            when={home.loading() && rows().length === 0}
             else={
-              <If when={home.error() !== undefined && sections().length === 0}>
+              <If when={home.error() !== undefined && rows().length === 0}>
                 <DefaultHomeFallback onPlugins={goPlugins} onRetry={refresh} />
               </If>
             }
           >
-            <Centered>
-              <View class="items-center gap-3">
-                <Spinner size="md" tone="muted" />
-                <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
-              </View>
-            </Centered>
+            <HomePageSkeleton />
           </If>
 
-          <If when={home.error() !== undefined && sections().length > 0}>
+          <If when={home.error() !== undefined && rows().length > 0}>
             <View class={`flex-row items-center justify-between ${gutterX()}`}>
               <Text class="text-[13px] text-muted-foreground">{t("common.failed")}</Text>
               <Button label={t("common.retry")} variant="ghost" size="sm" onPress={refresh} />
             </View>
           </If>
 
-          <If when={!home.loading() && home.error() === undefined && sections().length === 0}>
+          <If when={!home.loading() && home.error() === undefined && rows().length === 0}>
             <Empty icon="film" title={t("common.none")}>
               <Button label={t("common.retry")} variant="secondary" onPress={refresh} />
             </Empty>
           </If>
-
-          <If when={sections().length > 0}>
-            <Each of={sections().slice(0, visibleRows())} key={(section) => sectionKey(section)}>
-              {(section) => (
-                <SectionBlock
-                  section={section()}
-                  plugin={plugin()!}
-                  onOpenList={openList}
-                  onOpenMedia={openMedia}
-                  onOpenPage={openPage}
-                />
-              )}
-            </Each>
-          </If>
-          <If when={visibleRows() < sections().length}>
-            <View class="flex-row justify-center px-4 py-2">
-              <Button label={t("common.load_more")} variant="secondary" size="sm" onPress={showMoreRows} />
-            </View>
-          </If>
-          <If when={sections().length > 0 && visibleRows() >= sections().length && !home.loading()}>
-            <EndOfList />
-          </If>
         </If>
-      </>
-    );
-  }
+      </If>
+    </View>
+  );
+
+  const homeFooter = () => (
+    <View class={`flex-col ${GAP.compact}`}>
+      <If when={rows().length > 0 && !home.loading() && home.error() === undefined}>
+        <EndOfList />
+      </If>
+      <If when={phone()}>
+        <TabBarSpacer />
+      </If>
+    </View>
+  );
+
+  return (
+    <If when={visibleOnTop()} else={<View class="flex-1" />}>
+      <List
+        class="flex-1"
+        each={rows()}
+        keyExtractor={(section) => sectionKey(section)}
+        estimatedItemSize={320}
+        contentStyle={contentStyle()}
+        header={homeHeader}
+        footer={homeFooter}
+      >
+        {(section) => (
+          <SectionBlock
+            section={section()}
+            plugin={catalog()!}
+            onOpenList={openList}
+            onOpenMedia={openMedia}
+            onOpenPage={openPage}
+          />
+        )}
+      </List>
+    </If>
+  );
 }

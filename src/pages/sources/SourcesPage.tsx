@@ -20,9 +20,9 @@ import { errorMessage } from "../../core/lib";
 import type { PluginInfo } from "../../core/plugins";
 import {
   createPlaybackSource,
+  deletePlaybackSource,
   importTvBoxConfig,
   playbackSources,
-  removePlaybackSource,
   sourcePlugin,
   sourcePlugins,
   type PlaybackSourceRecord,
@@ -165,7 +165,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
         { id: "delete", label: t("common.delete"), role: "destructive" },
       ],
     });
-    if (picked.action === "delete") removePlaybackSource(record.id);
+    if (picked.action === "delete") deletePlaybackSource(record.id);
   }
 
   return (

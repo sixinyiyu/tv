@@ -68,6 +68,16 @@ export function saveHomeCache(pluginId: string, sections: readonly Section[]): v
   store.update((current) => ({ ...current, [pluginId]: { sections: [...sections], savedAt: Date.now() } }));
 }
 
+/** Removes one plugin's cached home layout (e.g. after deleting its TVBox source). */
+export function removeHomeCache(pluginId: string): void {
+  store.update((current) => {
+    if (!(pluginId in current)) return current;
+    const next = { ...current };
+    delete next[pluginId];
+    return next;
+  });
+}
+
 /** Clears the cache (for tests or a user reset). */
 export function clearHomeCache(): void {
   if (Object.keys(store.get()).length > 0) store.set({});

@@ -76,6 +76,10 @@
     "en": "detail lacks id or title",
     "zh": "detail 缺少 id 或 title"
   },
+  "plugin_error.live_empty": {
+    "en": "No channels found; check the live source address",
+    "zh": "未发现频道，请检查直播源地址"
+  },
   "plugin_error.resolve_url": {
     "en": "resolve should return an http(s) address",
     "zh": "resolve 应返回 http(s) 地址"

@@ -307,6 +307,36 @@ declare namespace NTV {
     format?: "srt" | "ass" | "ssa" | "vtt" | "sup" | "sub" | "idx" | "smi" | "sami" | "ttml" | "dfxp" | "lrc" | null;
   }
 
+  // ---------- Live TV: live ----------
+
+  /** The live source's exported object: `export const live = { ... }`. */
+  interface Live {
+    /** Fetches and parses the source playlist, returning channels grouped by `group`. Throw an error when the address is invalid or has no channels. */
+    channels(): MaybePromise<LivePlaylist>;
+  }
+
+  /** A live playlist returned by `live.channels()`. */
+  interface LivePlaylist {
+    title?: string | null;
+    channels: LiveChannel[];
+  }
+
+  /** One live channel; entries with the same name and group are merged into one channel with several streams. */
+  interface LiveChannel {
+    name: string;
+    group?: string | null;
+    logo?: string | null;
+    streams: LiveStream[];
+  }
+
+  /** One playable stream (line) of a live channel. */
+  interface LiveStream {
+    name?: string | null;
+    url: string;
+    /** Optional playback headers, such as User-Agent, Referer, and Origin. */
+    headers?: Record<string, string> | null;
+  }
+
   // ---------- Web resolving: resolver ----------
 
   /** The web resolver's exported object: `export const resolver = { resolve }`. */

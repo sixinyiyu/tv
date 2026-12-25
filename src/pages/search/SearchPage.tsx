@@ -1,18 +1,15 @@
 // 搜索页: keyword search on the home catalog plugin (Catalog.search), recent searches persisted locally,
-// results in a poster grid; selecting a result opens its detail page.
+// results in a virtualized poster grid; selecting a result opens its detail page.
 import { effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { Media } from "ntv-native";
-import { MediaPoster } from "../../components/MediaPoster";
+import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import {
   Button,
-  Centered,
   Empty,
-  formFactor,
   GAP,
   gutterX,
   IconButton,
-  Pressable,
   Spinner,
   TabBarSpacer,
 } from "../../components/ui";
@@ -102,17 +99,20 @@ export function SearchPage() {
     controller = null;
   });
 
-  const phone = () => formFactor() === "phone";
+  const loadMore = () => {
+    if (state().loading || state().error !== null || !state().hasMore) return;
+    void run(pageNumber() + 1, false);
+  };
 
   return (
-    <Scroll class="flex-1">
-      <View class={`flex-1 flex-col ${GAP.section} py-4`}>
-        <View class={`flex-row items-center gap-2 ${gutterX()}`}>
+    <View class="min-h-0 flex-1 flex-col">
+      <View class={`flex-col ${GAP.compact} ${gutterX()} pb-2 pt-4`}>
+        <View class="flex-row items-center gap-2">
           <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
           <Text class="text-[27px] font-bold text-foreground">{t("search.title")}</Text>
         </View>
 
-        <View class={`flex-row items-center gap-2 ${gutterX()}`}>
+        <View class="flex-row items-center gap-2">
           <View class="min-w-0 flex-1">
             <Input
               value={keyword()}
@@ -125,10 +125,12 @@ export function SearchPage() {
           </View>
           <Button label={t("main.search")} icon="search" variant="primary" onPress={() => submit()} />
         </View>
+      </View>
 
-        {/* recent searches / hint */}
-        <If when={query().trim() === ""}>
-          <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
+      {/* recent searches / hint */}
+      <If when={query().trim() === ""}>
+        <Scroll class="flex-1">
+          <View class={`flex-col ${GAP.compact} ${gutterX()} py-3`}>
             <If
               when={recentSearches().length > 0}
               else={<Empty icon="search" title={t("search.empty_hint")} />}
@@ -146,67 +148,52 @@ export function SearchPage() {
               </View>
             </If>
           </View>
+          <TabBarSpacer />
+        </Scroll>
+      </If>
+
+      {/* results */}
+      <If when={query().trim() !== ""}>
+        <If when={state().loading && state().items.length === 0}>
+          <View class="flex-1 items-center justify-center gap-3">
+            <Spinner size="md" tone="muted" />
+            <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
+          </View>
         </If>
 
-        {/* results */}
-        <If when={query().trim() !== ""}>
-          <If when={state().loading && state().items.length === 0}>
-            <Centered>
-              <View class="items-center gap-3">
-                <Spinner size="md" tone="muted" />
-                <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
-              </View>
-            </Centered>
-          </If>
-
-          <If when={state().error !== null && state().items.length === 0}>
+        <If when={state().error !== null && state().items.length === 0}>
+          <View class="flex-1 items-center justify-center">
             <Empty icon="alert" title={t("search.failed")} description={state().error ?? undefined}>
               <Button label={t("common.retry")} variant="secondary" onPress={() => void run(1, true)} />
             </Empty>
-          </If>
+          </View>
+        </If>
 
-          <If when={state().loaded && state().error === null && state().items.length === 0}>
+        <If when={state().loaded && state().error === null && state().items.length === 0}>
+          <View class="flex-1 items-center justify-center">
             <Empty icon="film" title={t("search.not_found")}>
               <Button label={t("search.clear_recent")} variant="secondary" onPress={clear} />
             </Empty>
-          </If>
-
-          <If when={state().items.length > 0}>
-            <View class={`flex-col ${GAP.compact}`}>
-              <View class={`flex-row items-center justify-between ${gutterX()}`}>
-                <Text class="text-[15px] font-semibold text-muted-foreground">{t("search.results")}</Text>
-                <Text class="text-[12px] text-muted-foreground">{t("common.count", { count: state().items.length })}</Text>
-              </View>
-              <View class={`flex-row flex-wrap ${GAP.element} ${gutterX()}`}>
-                <Each of={state().items} key={(item) => item.id}>
-                  {(item) => (
-                    <Pressable
-                      onPress={() => openMedia(item())}
-                      accessibilityLabel={item().title}
-                      class="rounded-(--radius)"
-                    >
-                      <MediaPoster media={item()} />
-                    </Pressable>
-                  )}
-                </Each>
-              </View>
-              <If when={state().hasMore}>
-                <View class={`${gutterX()} pb-6`}>
-                  <Button
-                    label={state().loading ? t("common.loading") : t("common.load_more")}
-                    variant="secondary"
-                    busy={state().loading}
-                    onPress={() => void run(pageNumber() + 1, false)}
-                  />
-                </View>
-              </If>
-            </View>
-          </If>
+          </View>
         </If>
-      </View>
-      <If when={phone()}>
-        <TabBarSpacer />
+
+        <If when={state().items.length > 0}>
+          <View class={`flex-row items-center justify-between ${gutterX()} pb-1`}>
+            <Text class="text-[15px] font-semibold text-muted-foreground">{t("search.results")}</Text>
+            <Text class="text-[12px] text-muted-foreground">{t("common.count", { count: state().items.length })}</Text>
+          </View>
+          <VirtualPosterGrid
+            items={state().items}
+            onOpen={openMedia}
+            onLoadMore={loadMore}
+            loading={state().loading}
+            hasMore={state().hasMore}
+            error={state().error}
+            onRetry={() => void run(1, true)}
+            showEnd={!state().hasMore}
+          />
+        </If>
       </If>
-    </Scroll>
+    </View>
   );
 }

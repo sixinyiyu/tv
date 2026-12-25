@@ -1,4 +1,4 @@
-// Shared top navigation for TV and tablet: LeTV brand, 首页, the enabled content channels, 我的, and quick
+// Shared top navigation for TV and tablet: LeTV brand, 首页, 直播, the enabled content channels, 我的, and quick
 // entries to plugins/settings. Every item is a Pressable (a focusable button), so the TV remote can drive it.
 import { Text, View } from "nsh";
 import { t } from "../core/i18n";
@@ -43,6 +43,11 @@ export function TopNav() {
           label={t("main.home")}
           active={rootTab() === "home" && activeChannel() === "home"}
           onPress={() => selectChannel("home")}
+        />
+        <NavItem
+          label={t("live.title")}
+          active={rootTab() === "live"}
+          onPress={() => selectRootTab("live")}
         />
         <Each of={enabledChannels()} key={(channel) => channel.id}>
           {(channel) => (

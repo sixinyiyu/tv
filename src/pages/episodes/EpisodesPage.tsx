@@ -5,14 +5,13 @@ import { AppImage } from "../../components/AppImage";
 import type { Episode, Media, PlayLine, SourceItem } from "ntv-native";
 import {
   Button,
-  Centered,
   Empty,
   formFactor,
   GAP,
   gutterX,
   Page,
   Pressable,
-  Spinner,
+  Skeleton,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
@@ -49,6 +48,32 @@ function episodeWidth(): number {
 
 function normalizeTitle(title: string): string {
   return title.replace(/\s+/g, "").toLowerCase();
+}
+
+function EpisodesSkeleton() {
+  const width = episodeWidth();
+  return (
+    <View class={`flex-col ${GAP.section}`} accessibilityElementsHidden>
+      <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
+        <Skeleton class="h-4 w-16" round />
+        <View class="flex-row flex-wrap gap-2">
+          <Each of={[0, 1, 2, 3]} key="index">
+            {(_, index) => <Skeleton class={`h-9 rounded-full ${index() === 0 ? "w-36" : "w-28"}`} />}
+          </Each>
+        </View>
+      </View>
+      <View class={`flex-row flex-wrap ${GAP.element} ${gutterX()}`}>
+        <Each of={[0, 1, 2, 3, 4, 5, 6, 7]} key="index">
+          {() => (
+            <View class="flex-col gap-1" style={{ width }}>
+              <Skeleton class="rounded-(--radius)" style={{ width, height: Math.round((width * 9) / 16) }} />
+              <Skeleton class="h-3.5 w-2/3" round />
+            </View>
+          )}
+        </Each>
+      </View>
+    </View>
+  );
 }
 
 export function EpisodesPage(props: { route: EpisodesRoute }) {
@@ -183,12 +208,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
 
           <If when={playbackSources().length > 0}>
             <If when={matches.loading() && (matches() ?? []).length === 0}>
-              <Centered>
-                <View class="items-center gap-3">
-                  <Spinner size="md" tone="muted" />
-                  <Text class="text-[15px] text-muted-foreground">{t("episodes.loading")}</Text>
-                </View>
-              </Centered>
+              <EpisodesSkeleton />
             </If>
 
             <If when={matches.error() !== undefined && (matches() ?? []).length === 0}>

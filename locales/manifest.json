@@ -65,8 +65,8 @@
     "zh": "@imageReferer 应为 http(s) 地址"
   },
   "manifest.field_source": {
-    "en": "@field is only for plugins providing source",
-    "zh": "@field 只用于提供 source 的插件"
+    "en": "@field is only for plugins providing source or live",
+    "zh": "@field 只用于提供 source 或 live 的插件"
   },
   "manifest.resolver_match": {
     "en": "A plugin providing resolver declares the addresses it resolves with @match",

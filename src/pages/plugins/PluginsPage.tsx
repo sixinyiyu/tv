@@ -31,17 +31,26 @@ import {
   missingSettings,
   pluginConfigOf,
   pluginRepositories,
+  prefetchHomeCatalog,
   savePluginConfig,
   uninstallPlugin,
   type PluginInfo,
   type PluginSourceCheck,
 } from "../../core/plugins";
 
-const CAPABILITY_KEYS: Record<Capability, "plugins.capability.catalog" | "plugins.capability.source" | "plugins.capability.resolver" | "plugins.capability.theme"> = {
+const CAPABILITY_KEYS: Record<
+  Capability,
+  | "plugins.capability.catalog"
+  | "plugins.capability.source"
+  | "plugins.capability.resolver"
+  | "plugins.capability.theme"
+  | "plugins.capability.live"
+> = {
   catalog: "plugins.capability.catalog",
   source: "plugins.capability.source",
   resolver: "plugins.capability.resolver",
   theme: "plugins.capability.theme",
+  live: "plugins.capability.live",
 };
 
 function capabilityLabel(capability: Capability): string {
@@ -209,7 +218,10 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
               label={t("media.choose_home_source", { name: props.plugin.name })}
               size="sm"
               variant="secondary"
-              onPress={() => chooseHomeCatalog(props.plugin.id)}
+              onPress={() => {
+                chooseHomeCatalog(props.plugin.id);
+                void prefetchHomeCatalog(props.plugin);
+              }}
             />
           </If>
           <If when={props.plugin.origin === "subscribed"}>
@@ -450,7 +462,10 @@ export function PluginsPage() {
                             label={plugin().name}
                             size="sm"
                             variant={activeCatalog()?.id === plugin().id ? "primary" : "secondary"}
-                            onPress={() => chooseHomeCatalog(plugin().id)}
+                            onPress={() => {
+                              chooseHomeCatalog(plugin().id);
+                              void prefetchHomeCatalog(plugin());
+                            }}
                           />
                         )}
                       </Each>

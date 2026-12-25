@@ -35,7 +35,7 @@ pub use stremio::{
     StremioStreamRequest, StremioSubtitle, StremioSubtitleFormat, StremioSubtitleRequest,
     StremioTrailer, StremioUnsupportedReason, StremioVideo,
 };
-pub use tvbox::{TvBox, TvBoxFetchResult, TvBoxSite, TvBoxStoreFailure};
+pub use tvbox::{TvBox, TvBoxFetchResult, TvBoxProbe, TvBoxSite, TvBoxStoreFailure};
 pub use windows_install::DesktopInstall;
 
 use std::{collections::BTreeMap, future::Future};
@@ -45,16 +45,17 @@ use nsh_core::prelude::*;
 pub use application::{builtins::BuiltinPlugin, runtime::PluginRef, web_meta::PageMeta};
 pub use domain::{
     Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, ConfigField,
-    ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LoginKind,
-    LoginPoll, LoginSpec, LoginStatus, Media, MediaDetail, MediaKind, MediaPage, PageAction,
-    PageBenefit, PageChip, PageSort, Person, PlayLine, PluginManifest, QrLogin, QrMatrix, Resolved,
-    Season, Section, SectionLayout, ShapeSpec, SourceDetail, SourceFolder, SourceItem, SourceKind,
-    SourcePage, ThemeSpec, Tile,
+    ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LiveChannel,
+    LivePlaylist, LiveStream, LoginKind, LoginPoll, LoginSpec, LoginStatus, Media, MediaDetail,
+    MediaKind, MediaPage, PageAction, PageBenefit, PageChip, PageSort, Person, PlayLine,
+    PluginManifest, QrLogin, QrMatrix, Resolved, Season, Section, SectionLayout, ShapeSpec,
+    SourceDetail, SourceFolder, SourceItem, SourceKind, SourcePage, ThemeSpec, Tile,
 };
 
 use crate::i18n::tr;
 use application::{
-    builtins, catalog, login, resolver, runtime, runtime::PluginError, source, theme, web_meta,
+    builtins, catalog, live, login, resolver, runtime, runtime::PluginError, source, theme,
+    web_meta,
 };
 use infrastructure::{
     http,
@@ -69,6 +70,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Sources>();
     registry.module::<Resolvers>();
     registry.module::<Themes>();
+    registry.module::<Lives>();
     registry.module::<LibraryFiles>();
     registry.module::<Stremio>();
     registry.module::<Backup>();
@@ -262,6 +264,18 @@ impl Sources {
         run!(plugin, "source.resolve", |p, s| source::resolve(
             &p, s, &url
         ))
+    }
+}
+
+/// Live TV sources (`live` extension point): parsing M3U / IPTV source playlists into channels.
+#[module]
+pub struct Lives;
+
+#[module]
+impl Lives {
+    /// Fetches the playlist from `live.channels()`, returning normalized live channels.
+    pub async fn channels(plugin: PluginRef) -> Result<LivePlaylist, String> {
+        run!(plugin, "live.channels", |p, s| live::channels(&p, s))
     }
 }
 

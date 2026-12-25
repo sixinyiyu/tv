@@ -38,14 +38,20 @@ export function AppImage(props: AppImageProps) {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
-      return URL.createObjectURL(blob);
+      return { src, url: URL.createObjectURL(blob) };
     },
   );
+  // Recycled rows can change `src` while the old resource value is still kept: only show the
+  // blob URL belonging to the current src.
+  const remoteUrl = () => {
+    const loaded = remote();
+    return loaded && loaded.src === props.src ? loaded.url : null;
+  };
 
   effect(() => {
-    const url = remote();
+    const loaded = remote();
     return () => {
-      if (url) URL.revokeObjectURL(url);
+      if (loaded) URL.revokeObjectURL(loaded.url);
     };
   });
 
@@ -61,7 +67,7 @@ export function AppImage(props: AppImageProps) {
 
   return (
     <If when={referer() !== null} else={image(props.src)}>
-      <If when={remote() ?? null} else={<View class={props.class} style={props.style} />}>
+      <If when={remoteUrl()} else={<View class={props.class} style={props.style} />}>
         {(url) => image(url())}
       </If>
     </If>

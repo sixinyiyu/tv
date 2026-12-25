@@ -11,6 +11,7 @@ const SCRIPTS: &[&str] = &[
     include_str!("../../plugins/tmdb.js"),
     include_str!("../../plugins/maccms.js"),
     include_str!("../../plugins/webdav.js"),
+    include_str!("../../plugins/live_m3u.js"),
 ];
 
 /// A built-in plugin handed to TSX: its manifest and its source.
@@ -54,8 +55,8 @@ mod tests {
             let m = PluginManifest::parse(source).unwrap_or_else(|e| panic!("{e}"));
             ids.push(m.id);
         }
-        assert_eq!(ids, ["douban", "tmdb", "maccms", "webdav"]);
-        assert_eq!(all("en").len(), 4);
-        assert_eq!(all("zh").len(), 4);
+        assert_eq!(ids, ["douban", "tmdb", "maccms", "webdav", "live_m3u"]);
+        assert_eq!(all("en").len(), 5);
+        assert_eq!(all("zh").len(), 5);
     }
 }

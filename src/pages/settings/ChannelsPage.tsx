@@ -24,8 +24,9 @@ import {
   loadHomeSections,
   missingSettings,
   pluginConfigOf,
+  saveHomeCache,
 } from "../../core/plugins";
-import { allChannels, isChannelDisabled, setChannelDisabled } from "../../core/prefs";
+import { allChannels, isChannelDisabled, probeCatalogPref, setChannelDisabled, setProbeCatalogPref } from "../../core/prefs";
 
 export function ChannelsPage(props: { onBack?: () => void }) {
   const plugins = computed(() => catalogPlugins(uiLanguage()));
@@ -41,7 +42,9 @@ export function ChannelsPage(props: { onBack?: () => void }) {
   const preview = resource(source, async (input, info) => {
     if (!input) return null;
     try {
-      return await loadHomeSections(input.plugin, info.signal);
+      const sections = await loadHomeSections(input.plugin, info.signal);
+      saveHomeCache(input.plugin.id, sections);
+      return sections;
     } catch {
       return null;
     }
@@ -113,6 +116,25 @@ export function ChannelsPage(props: { onBack?: () => void }) {
                       )}
                     </Each>
                   </If>
+                </View>
+              </Card>
+            </View>
+
+            {/* TVBox empty-channel probing */}
+            <View class={`flex-col ${GAP.compact}`}>
+              <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("channels.probe")}</Text>
+              <Card padded>
+                <View class="flex-row items-center gap-3">
+                  <View class="min-w-0 flex-1 flex-col gap-0.5">
+                    <Text class="text-[15px] font-semibold text-foreground">{t("channels.probe_title")}</Text>
+                    <Text class="text-[12px] text-muted-foreground">{t("channels.probe_hint")}</Text>
+                  </View>
+                  <Button
+                    label={probeCatalogPref() ? t("plugins.enabled") : t("plugins.disabled")}
+                    size="sm"
+                    variant={probeCatalogPref() ? "primary" : "secondary"}
+                    onPress={() => setProbeCatalogPref(!probeCatalogPref())}
+                  />
                 </View>
               </Card>
             </View>

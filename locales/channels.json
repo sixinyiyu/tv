@@ -67,5 +67,17 @@
   "channels.no_channels": {
     "en": "The current plugin declares no channels",
     "zh": "当前插件没有声明频道"
+  },
+  "channels.probe": {
+    "en": "Catalog probing",
+    "zh": "目录探测"
+  },
+  "channels.probe_title": {
+    "en": "Hide empty channels and topics",
+    "zh": "隐藏空频道和空专题"
+  },
+  "channels.probe_hint": {
+    "en": "Probe TVBox/MacCMS categories and list rows first, hiding entries with no content or failed loads (adds a few requests).",
+    "zh": "对 TVBox/苹果 CMS 首页目录提前探测分类和列表，过滤没有内容或加载失败的入口（会增加少量接口请求）。"
   }
 }

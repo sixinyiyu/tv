@@ -75,5 +75,13 @@
   "settings.sources_line": {
     "en": "%{count} playback sources",
     "zh": "已配置 %{count} 个播放源"
+  },
+  "settings.live_sources": {
+    "en": "Live sources",
+    "zh": "直播源"
+  },
+  "settings.live_sources_line": {
+    "en": "%{count} live sources",
+    "zh": "已配置 %{count} 个直播源"
   }
 }

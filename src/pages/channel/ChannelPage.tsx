@@ -5,7 +5,8 @@ import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import type { Media } from "ntv-native";
 import { EndOfList } from "../../components/EndOfList";
 import { MediaPoster } from "../../components/MediaPoster";
-import { Button, Centered, Empty, formFactor, GAP, gutterX, Pressable, Spinner, TabBarSpacer } from "../../components/ui";
+import { PosterGridSkeleton } from "../../components/PosterGridSkeleton";
+import { Button, Empty, formFactor, GAP, gutterX, Pressable, Spinner, TabBarSpacer } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { homeCatalog, loadCatalogList } from "../../core/plugins";
@@ -143,12 +144,7 @@ export function ChannelPage(props: { channel: ChannelId }) {
 
             <If when={!!catalog() && !!def() && !!listId()}>
               <If when={state().loading && state().items.length === 0}>
-                <Centered>
-                  <View class="items-center gap-3">
-                    <Spinner size="md" tone="muted" />
-                    <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
-                  </View>
-                </Centered>
+                <PosterGridSkeleton />
               </If>
 
               <If when={state().error !== null && state().items.length === 0}>

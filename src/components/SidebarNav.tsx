@@ -1,4 +1,4 @@
-// Desktop sidebar: LeTV brand, 首页 + enabled content channels + 我的, and plugins/settings at the bottom.
+// Desktop sidebar: LeTV brand, 首页 + 直播 + enabled content channels + 我的, and plugins/settings at the bottom.
 import { Text, View } from "nsh";
 import { t } from "../core/i18n";
 import { activeChannel, enabledChannels, rootTab, selectChannel, selectRootTab } from "../core/prefs";
@@ -32,6 +32,11 @@ export function SidebarNav() {
         label={t("main.home")}
         active={rootTab() === "home" && activeChannel() === "home"}
         onPress={() => selectChannel("home")}
+      />
+      <SideItem
+        label={t("live.title")}
+        active={rootTab() === "live"}
+        onPress={() => selectRootTab("live")}
       />
       <Each of={enabledChannels()} key={(channel) => channel.id}>
         {(channel) => (

@@ -52,32 +52,44 @@ export function SectionBlock(props: SectionBlockProps) {
     props.section.media.length === 0 &&
     !!props.section.list;
 
+  const pageKey = (): string | null => {
+    if (!needsList()) return null;
+    return `${props.plugin.id}:${props.section.list ?? ""}`;
+  };
   const source = computed(() => (needsList() ? { plugin: props.plugin, listId: props.section.list ?? "" } : null));
   const page = resource(source, async (input, info) => {
     if (!input || !input.listId) return null;
-    return loadCatalogList(input.plugin, input.listId, 1, info.signal);
+    const result = await loadCatalogList(input.plugin, input.listId, 1, info.signal);
+    // A recycled row may still hold the previous section's result while the new source loads.
+    return { key: `${input.plugin.id}:${input.listId}`, items: result.items };
   });
+  const pageItems = () => {
+    const loaded = page();
+    return loaded && loaded.key === pageKey() ? loaded.items : null;
+  };
 
   const merged = (): Section => {
     if (!needsList()) return props.section;
-    const items = page()?.items;
+    const items = pageItems();
     return items && items.length > 0 ? { ...props.section, media: items } : props.section;
   };
 
   return (
     <If
-      when={!needsList() || (page()?.items.length ?? 0) > 0}
+      when={!needsList() || (pageItems()?.length ?? 0) > 0}
       else={
         <If
           when={page.loading()}
           else={
-            <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
-              <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
-              <View class="flex-row items-center gap-2">
-                <Text class="text-[13px] text-muted-foreground">{t("common.load_failed")}</Text>
-                <Button label={t("common.retry")} size="sm" variant="ghost" onPress={() => page.refetch()} />
+            <If when={page.error() !== undefined}>
+              <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
+                <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
+                <View class="flex-row items-center gap-2">
+                  <Text class="text-[13px] text-muted-foreground">{t("common.load_failed")}</Text>
+                  <Button label={t("common.retry")} size="sm" variant="ghost" onPress={() => page.refetch()} />
+                </View>
               </View>
-            </View>
+            </If>
           }
         >
           <SectionLoadingSkeleton section={props.section} />

@@ -144,6 +144,29 @@ function DetailSkeleton() {
   );
 }
 
+function stillWidth(): number {
+  switch (formFactor()) {
+    case "phone":
+      return 160;
+    case "tablet":
+      return 220;
+    default:
+      return 240;
+  }
+}
+
+function StillCard(props: { src: string }) {
+  const width = stillWidth();
+  return (
+    <View
+      class="overflow-hidden rounded-(--radius) bg-secondary"
+      style={{ width, height: Math.round((width * 9) / 16) }}
+    >
+      <AppImage src={props.src} style={{ objectFit: "cover" }} class="w-full h-full" />
+    </View>
+  );
+}
+
 function CastCard(props: { person: Person }) {
   const size = () => (formFactor() === "phone" ? 56 : 72);
   return (
@@ -387,15 +410,26 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                             />
                           }
                         >
-                          <View class={gutterX()}>
-                            <Scroll horizontal class="w-full" scrollbar={false}>
-                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                          <If
+                            when={formFactor() === "tv"}
+                            else={
+                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} px-1 py-1`}>
                                 <Each of={[...d().directors, ...d().cast]} key="index">
                                   {(person) => <CastCard person={person()} />}
                                 </Each>
                               </View>
-                            </Scroll>
-                          </View>
+                            }
+                          >
+                            <View class={gutterX()}>
+                              <Scroll horizontal class="w-full" scrollbar={false}>
+                                <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                  <Each of={[...d().directors, ...d().cast]} key="index">
+                                    {(person) => <CastCard person={person()} />}
+                                  </Each>
+                                </View>
+                              </Scroll>
+                            </View>
+                          </If>
                         </If>
                       </View>
                     </If>
@@ -408,21 +442,28 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                         </View>
                         <If
                           when={near(stillsTop)}
-                          else={<DetailRowSkeleton count={4} width={240} height={135} />}
+                          else={<DetailRowSkeleton count={4} width={stillWidth()} height={Math.round((stillWidth() * 9) / 16)} />}
                         >
-                          <View class={gutterX()}>
-                            <Scroll horizontal class="w-full" scrollbar={false}>
-                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                          <If
+                            when={formFactor() === "tv"}
+                            else={
+                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} px-1 py-1`}>
                                 <Each of={d().backdrops} key="index">
-                                  {(src) => (
-                                    <View class="w-[240px] h-[135px] overflow-hidden rounded-(--radius) bg-secondary">
-                                      <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
-                                    </View>
-                                  )}
+                                  {(src) => <StillCard src={src()} />}
                                 </Each>
                               </View>
-                            </Scroll>
-                          </View>
+                            }
+                          >
+                            <View class={gutterX()}>
+                              <Scroll horizontal class="w-full" scrollbar={false}>
+                                <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                  <Each of={d().backdrops} key="index">
+                                    {(src) => <StillCard src={src()} />}
+                                  </Each>
+                                </View>
+                              </Scroll>
+                            </View>
+                          </If>
                         </If>
                       </View>
                     </If>

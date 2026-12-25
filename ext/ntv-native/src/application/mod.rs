@@ -2,6 +2,7 @@
 
 pub mod builtins;
 pub mod catalog;
+pub mod live;
 pub mod login;
 pub mod resolver;
 pub mod runtime;

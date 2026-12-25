@@ -107,7 +107,12 @@ fn home_sections_are_listed() {
             annual.tiles.len(),
             annual.tiles[0].page.as_deref()
         ),
-        ("豆瓣年度榜单", SectionLayout::Tiles, 1, Some("douban:annual:movie_2026"))
+        (
+            "豆瓣年度榜单",
+            SectionLayout::Tiles,
+            1,
+            Some("douban:annual:movie_2026")
+        )
     );
     let movie_tiles = &sections[2];
     assert_eq!(

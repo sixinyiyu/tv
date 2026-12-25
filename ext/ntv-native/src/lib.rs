@@ -18,6 +18,7 @@ mod library_files;
 mod stremio;
 #[cfg(test)]
 pub(crate) mod test_support;
+mod tvbox;
 mod windows_install;
 
 pub use backup::{
@@ -34,6 +35,7 @@ pub use stremio::{
     StremioStreamRequest, StremioSubtitle, StremioSubtitleFormat, StremioSubtitleRequest,
     StremioTrailer, StremioUnsupportedReason, StremioVideo,
 };
+pub use tvbox::{TvBox, TvBoxFetchResult, TvBoxSite, TvBoxStoreFailure};
 pub use windows_install::DesktopInstall;
 
 use std::{collections::BTreeMap, future::Future};
@@ -71,6 +73,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Stremio>();
     registry.module::<Backup>();
     registry.module::<DesktopInstall>();
+    registry.module::<TvBox>();
 }
 
 /// Executes a plugin call on a worker thread in `plugin.language` with cancellation tracking.

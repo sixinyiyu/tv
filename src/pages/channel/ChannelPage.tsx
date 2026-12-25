@@ -3,6 +3,7 @@
 // - `channel.page` → Catalog.page() declarative page (topic/channel/campaign templates)
 import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import type { Media } from "ntv-native";
+import { EndOfList } from "../../components/EndOfList";
 import { MediaPoster } from "../../components/MediaPoster";
 import { Button, Centered, Empty, formFactor, GAP, gutterX, Pressable, Spinner, TabBarSpacer } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
@@ -25,6 +26,8 @@ export function ChannelPage(props: { channel: ChannelId }) {
   const catalog = computed(() => homeCatalog(uiLanguage()));
   const state = signal<ChannelState>({ items: [], hasMore: false, loading: false, error: null, loaded: false });
   const pageNumber = signal(1);
+  const viewportH = signal(0);
+  const contentH = signal(0);
 
   let controller: AbortController | null = null;
   let generation = 0;
@@ -80,7 +83,17 @@ export function ChannelPage(props: { channel: ChannelId }) {
   });
 
   const retry = () => void load(1, true);
-  const loadMore = () => void load(pageNumber() + 1, false);
+  const loadMore = () => {
+    if (state().loading || state().error !== null || !state().hasMore) return;
+    void load(pageNumber() + 1, false);
+  };
+  const handleScroll = (event: { offset: { y: number }; contentSize: { height: number }; size: { height: number } }) => {
+    const remaining = event.contentSize.height - (event.offset.y + event.size.height);
+    if (remaining <= 320) loadMore();
+  };
+  const handleMetrics = () => {
+    if (contentH() > 0 && viewportH() > 0 && contentH() - viewportH() <= 320) loadMore();
+  };
   const title = () => def()?.title ?? t("channels.title");
 
   return (
@@ -90,8 +103,22 @@ export function ChannelPage(props: { channel: ChannelId }) {
       </If>
 
       <If when={!pageId()}>
-        <Scroll class="flex-1">
-          <View class={`flex-1 ${GAP.section} py-4`}>
+        <Scroll
+          class="flex-1"
+          onScroll={handleScroll}
+          onLayout={({ bounds }) => {
+            viewportH.set(bounds.size.height);
+            handleMetrics();
+          }}
+          scrollEventThrottle={100}
+        >
+          <View
+            class={`flex-1 ${GAP.section} py-4`}
+            onLayout={({ bounds }) => {
+              contentH.set(bounds.size.height);
+              handleMetrics();
+            }}
+          >
             <View class={`flex-row items-center justify-between ${gutterX()}`}>
               <Text class="text-[27px] font-bold text-foreground">{title()}</Text>
               <If when={catalog()?.name ?? null}>
@@ -153,15 +180,15 @@ export function ChannelPage(props: { channel: ChannelId }) {
                 </View>
               </If>
 
-              <If when={state().hasMore}>
-                <View class={`${gutterX()} pb-6`}>
-                  <Button
-                    label={state().loading ? t("common.loading") : t("common.load_more")}
-                    variant="secondary"
-                    busy={state().loading}
-                    onPress={loadMore}
-                  />
+              <If when={state().hasMore && state().loading && state().items.length > 0}>
+                <View class="flex-row items-center justify-center gap-2 py-6">
+                  <Spinner size="sm" tone="muted" />
+                  <Text class="text-[12px] text-muted-foreground">{t("common.loading")}</Text>
                 </View>
+              </If>
+
+              <If when={state().loaded && !state().hasMore && state().error === null && state().items.length > 0}>
+                <EndOfList />
               </If>
 
               <If when={state().error !== null && state().items.length > 0}>

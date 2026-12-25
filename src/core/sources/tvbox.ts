@@ -29,6 +29,7 @@ export interface TvBoxFetchResult {
 const MAX_CONFIG_BYTES = 8 * 1024 * 1024;
 const MAX_CONFIGS = 64;
 const FETCH_CONCURRENCY = 4;
+const CONFIG_TIMEOUT_MS = 10_000;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -182,7 +183,9 @@ function errorText(error: unknown): string {
 }
 
 async function fetchConfigText(url: string, signal?: AbortSignal): Promise<string> {
-  const text = await fetchLimitedText(url, MAX_CONFIG_BYTES, signal);
+  const timeout = AbortSignal.timeout(CONFIG_TIMEOUT_MS);
+  const effective = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const text = await fetchLimitedText(url, MAX_CONFIG_BYTES, effective);
   if (!text.trim()) throw new Error("empty_config");
   return text;
 }

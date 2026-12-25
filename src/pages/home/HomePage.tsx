@@ -4,6 +4,7 @@
 import { computed, effect, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
 import type { Media, Section } from "ntv-native";
+import { EndOfList } from "../../components/EndOfList";
 import { SectionBlock } from "../../components/SectionBlock";
 import { posterSize } from "../../components/MediaPoster";
 import { t, uiLanguage } from "../../core/i18n";
@@ -33,7 +34,7 @@ import {
   TabBarSpacer,
 } from "../../components/ui";
 import { watchHistory, type HistoryEntry } from "../../core/playback/history";
-import { nav } from "../../router";
+import { nav, rootStack } from "../../router";
 import { sectionKey, visibleSections } from "./logic";
 
 interface HomeSource {
@@ -204,6 +205,12 @@ export function HomePage() {
     const remaining = event.contentSize.height - (event.offset.y + event.size.height);
     if (remaining <= HOME_PRELOAD_PX) showMoreRows();
   };
+  // Keep the home data in memory, but release its image-heavy view tree while a pushed page is
+  // covering it (NavStack keeps pages mounted); returning re-mounts it from the retained sections.
+  const visibleOnTop = () => {
+    const routes = rootStack.routes();
+    return routes.length <= 1 || routes[routes.length - 1]?.name === "main";
+  };
   const refresh = () => home.refetch();
   const goPlugins = () => selectRootTab("plugins");
   const history = () => watchHistory().slice(0, 8);
@@ -211,7 +218,8 @@ export function HomePage() {
   const headingSize = () => (formFactor() === "tv" ? 27 : 21);
 
   return (
-    <Scroll class="flex-1" onScroll={handleScroll} scrollEventThrottle={100}>
+    <If when={visibleOnTop()} else={<View class="flex-1" />}>
+      <Scroll class="flex-1" onScroll={handleScroll} scrollEventThrottle={100}>
       <View class={`flex-1 ${GAP.section} py-4`}>
         <If when={phone()}>
           <View class={`flex-col ${GAP.compact}`}>
@@ -274,10 +282,11 @@ export function HomePage() {
           <DefaultHomeFallback onPlugins={goPlugins} />
         </If>
       </View>
-      <If when={phone()}>
-        <TabBarSpacer />
-      </If>
-    </Scroll>
+        <If when={phone()}>
+          <TabBarSpacer />
+        </If>
+      </Scroll>
+    </If>
   );
 
   function Content() {
@@ -343,6 +352,9 @@ export function HomePage() {
             <View class="flex-row justify-center px-4 py-2">
               <Button label={t("common.load_more")} variant="secondary" size="sm" onPress={showMoreRows} />
             </View>
+          </If>
+          <If when={sections().length > 0 && visibleRows() >= sections().length && !home.loading()}>
+            <EndOfList />
           </If>
         </If>
       </>

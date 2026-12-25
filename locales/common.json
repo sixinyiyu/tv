@@ -195,5 +195,9 @@
   "common.load_more": {
     "en": "Load more",
     "zh": "加载更多"
+  },
+  "common.no_more": {
+    "en": "No more content",
+    "zh": "没有更多内容了"
   }
 }

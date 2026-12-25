@@ -67,5 +67,17 @@
   "playback.now": {
     "en": "Now playing",
     "zh": "正在播放"
+  },
+  "playback.mute": {
+    "en": "Mute",
+    "zh": "静音"
+  },
+  "playback.unmute": {
+    "en": "Unmute",
+    "zh": "取消静音"
+  },
+  "playback.speed": {
+    "en": "Playback speed",
+    "zh": "播放速度"
   }
 }

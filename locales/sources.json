@@ -93,8 +93,8 @@
     "zh": "导入 TVBox 配置"
   },
   "sources.tvbox_hint": {
-    "en": "Single-store or multi-store JSON/JSONC. Only type 0/1 MacCMS sites are imported as Apple CMS sources; type 3 spiders are skipped.",
-    "zh": "支持单仓/多仓 JSON/JSONC。只导入 type 0/1 的苹果 CMS 站点为播放源，type 3 爬虫会跳过。"
+    "en": "Single-store or multi-store JSON/JSONC. Only type 0/1 MacCMS sites are added as Apple CMS sources (usable immediately and matched automatically during playback); type 3 spiders are skipped.",
+    "zh": "支持单仓/多仓 JSON/JSONC。只导入 type 0/1 的苹果 CMS 站点为播放源，导入后立即可用（播放时自动匹配）；type 3 爬虫会跳过。"
   },
   "sources.tvbox_placeholder": {
     "en": "TVBox config URL",
@@ -117,8 +117,8 @@
     "zh": "导入失败：%{reason}"
   },
   "sources.tvbox_result": {
-    "en": "Import finished: %{added} added, %{duplicates} duplicates skipped, %{failed} failed, %{skipped} type 3/unsupported skipped",
-    "zh": "导入完成：新增 %{added} 个，跳过重复 %{duplicates} 个，失败 %{failed} 个，忽略 type 3/不支持 %{skipped} 个"
+    "en": "Import finished: %{added} playback sources added, %{duplicates} duplicates skipped, %{failed} parse failures, %{skipped} type 3/unsupported skipped",
+    "zh": "导入完成：新增 %{added} 个播放源，跳过重复 %{duplicates} 个，解析失败 %{failed} 个，忽略 type 3/不支持 %{skipped} 个"
   },
   "sources.tvbox_store_failures": {
     "en": "%{count} sub-config(s) failed to load",

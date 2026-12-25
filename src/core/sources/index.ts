@@ -1,9 +1,9 @@
 // Playback source helpers on top of the plugin registry: which plugins provide `source`, validating
 // a new instance, and turning a stored source record into its plugin info.
+import { TvBox } from "ntv-native";
 import { validateSourceInstance, type PluginInfo } from "../plugins";
 import { listPlugins } from "../plugins";
-import { errorMessage } from "../lib";
-import { canonicalTvBoxApi, fetchTvBoxSites, type TvBoxSite } from "./tvbox";
+import { canonicalTvBoxApi } from "./tvbox";
 import {
   addPlaybackSource,
   findPlaybackSource,
@@ -60,11 +60,11 @@ export interface TvBoxImportResult {
   storeFailures: { url: string; reason: string }[];
 }
 
-const TVBOX_VALIDATE_CONCURRENCY = 4;
-
 /**
  * Imports a TVBox single/multi-store config: only type 0/1 sites are kept, converted into built-in
- * MacCMS playback sources (validated first), and existing sources are skipped by canonical API.
+ * MacCMS playback sources, and existing sources are skipped by canonical API. Sources are added
+ * immediately (connections are checked lazily when a title is matched/played), so importing a
+ * multi-store config does not block on dozens of network timeouts.
  */
 export async function importTvBoxConfig(
   url: string,
@@ -73,14 +73,14 @@ export async function importTvBoxConfig(
 ): Promise<TvBoxImportResult> {
   const plugin = sourcePlugins(language).find((entry) => entry.id === "maccms");
   if (!plugin) throw new Error("apple_cms_plugin_missing");
-  const plan = await fetchTvBoxSites(url, signal);
+  const plan = await TvBox.fetchSites(url);
   const existing = new Set(
     playbackSources()
       .filter((source) => source.pluginId === plugin.id)
       .map((source) => canonicalTvBoxApi(source.config.api ?? "")),
   );
   let duplicates = 0;
-  const pending: TvBoxSite[] = [];
+  const pending: { name: string; api: string }[] = [];
   for (const site of plan.sites) {
     const key = canonicalTvBoxApi(site.api);
     if (existing.has(key)) {
@@ -92,24 +92,17 @@ export async function importTvBoxConfig(
   }
   let added = 0;
   const failed: { name: string; reason: string }[] = [];
-  let cursor = 0;
-  async function worker() {
-    while (cursor < pending.length) {
-      if (signal?.aborted) return;
-      const site = pending[cursor++];
-      try {
-        await createPlaybackSource(plugin!, site.name, { api: site.api }, signal);
-        added++;
-      } catch (error) {
-        const reason = errorMessage(error);
-        if (reason === "duplicate") duplicates++;
-        else failed.push({ name: site.name, reason });
-      }
-    }
+  for (const site of pending) {
+    if (signal?.aborted) break;
+    addPlaybackSource({
+      id: nextSourceId(),
+      pluginId: plugin.id,
+      name: site.name.trim() || plugin.name,
+      config: { api: site.api },
+      addedAt: Date.now(),
+    });
+    added++;
   }
-  await Promise.all(
-    Array.from({ length: Math.min(TVBOX_VALIDATE_CONCURRENCY, pending.length) }, () => worker()),
-  );
   return {
     added,
     duplicates,

@@ -1,10 +1,10 @@
 // 播放页: wraps the native `ntv.player` component, resolves the episode's playback URL (Sources.resolve when
 // needed), shows a minimal control bar (play/pause, seek ±10s, prev/next, playlist) and writes watch history.
-import { computed, effect, resource, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
+import { computed, effect, resource, Scroll, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
 import type { MediaSubtitle, PlayMedia } from "ntv-player";
 import type { Resolved } from "ntv-native";
 import { NativePlayer } from "../../components/NativePlayer";
-import { Button, Empty, IconButton, Page, Spinner } from "../../components/ui";
+import { Button, Empty, formFactor, GAP, IconButton, Page, Pressable, Spinner } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { recordHistory } from "../../core/playback/history";
@@ -90,7 +90,21 @@ export function PlayerPage() {
     },
   );
 
+  const compact = () => formFactor() === "phone";
+  const tv = () => formFactor() === "tv";
+  const meta = () => {
+    const media = session()?.media;
+    if (!media) return "";
+    const rating = typeof media.rating === "number" ? media.rating.toFixed(1) : null;
+    return [media.year, rating].filter(Boolean).join(" · ");
+  };
   const paused = signal(false);
+  const showPlaylist = signal(false);
+  const muted = signal(false);
+  const rates = [0.75, 1, 1.25, 1.5, 2];
+  const rateIndex = signal(1);
+  const rate = () => rates[rateIndex()] ?? 1;
+  const cycleRate = () => rateIndex.update((index) => (index + 1) % rates.length);
   const buffering = signal(false);
   const error = signal<string | null>(null);
   const currentTime = signal(0);
@@ -206,6 +220,8 @@ export function PlayerPage() {
                   }}
                   media={playback()?.media}
                   paused={paused()}
+                  muted={muted()}
+                  rate={rate()}
                   resizeMode="fit"
                   onProgress={handleProgress}
                   onBuffer={({ isBuffering }) => buffering.set(isBuffering)}
@@ -230,23 +246,44 @@ export function PlayerPage() {
                   )}
                 </If>
 
-                {/* top bar */}
-                <View class="absolute inset-x-0 top-0 flex-row items-center gap-3 px-6 pt-4">
-                  <IconButton icon="back" label={t("common.back")} variant="scrim" onPress={leave} />
-                  <View class="min-w-0 flex-1 flex-col">
-                    <Text class="text-[20px] font-bold text-foreground line-clamp-1">{session()?.title ?? ""}</Text>
-                    <If when={item()?.episodeName ?? null}>
-                      {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
-                    </If>
+                {/* top chrome */}
+                <View
+                  class="absolute inset-x-0 top-0 h-32"
+                  style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0) 100%)", pointerEvents: "none" }}
+                />
+                <View class={`absolute inset-x-0 top-0 flex-row items-center gap-3 ${compact() ? "px-4 pt-3" : "px-6 pt-4"}`}>
+                  <IconButton icon="back" label={t("common.back")} variant="scrim" size={compact() ? "sm" : "md"} onPress={leave} />
+                  <View class="min-w-0 flex-1 flex-col gap-0.5">
+                    <Text class={`${compact() ? "text-[16px]" : "text-[20px]"} font-bold text-foreground line-clamp-1`}>
+                      {session()?.title ?? ""}
+                    </Text>
+                    <View class="flex-row items-center gap-2">
+                      <If when={item()?.episodeName ?? null}>
+                        {(name) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{name()}</Text>}
+                      </If>
+                      <If when={meta() || null}>
+                        {(text) => <Text class="text-[12px] text-muted-foreground line-clamp-1">· {text()}</Text>}
+                      </If>
+                    </View>
                   </View>
-                  <IconButton icon="list" label={t("playback.playlist")} variant="scrim" onPress={() => nav.openPlaylist()} />
+                  <IconButton icon="list" label={t("playback.playlist")} variant="scrim" size={compact() ? "sm" : "md"} onPress={() => showPlaylist.set(true)} />
                 </View>
 
                 {/* bottom controls */}
                 <View
-                  class="absolute inset-x-0 bottom-0 flex-col gap-2 px-6 pb-5 pt-8"
-                  style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.78) 100%)" }}
+                  class={`absolute inset-x-0 bottom-0 flex-col ${compact() ? "gap-1.5 px-4 pb-3 pt-8" : "gap-2.5 px-6 pb-5 pt-12"}`}
+                  style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.52) 38%, rgba(0,0,0,0.95) 100%)" }}
                 >
+                  <If when={!compact()}>
+                    <View class="flex-row items-center gap-2">
+                      <View class="rounded-full bg-primary px-2.5 py-0.5">
+                        <Text class="text-[11px] font-bold text-primary-foreground">{t("playback.playing")}</Text>
+                      </View>
+                      <Text class="text-[16px] font-bold text-foreground line-clamp-1">
+                        {item()?.episodeName ?? session()?.title ?? ""}
+                      </Text>
+                    </View>
+                  </If>
                   <View class="flex-row items-center gap-3">
                     <Text class="text-[12px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                       {formatTime(currentTime())}
@@ -258,20 +295,126 @@ export function PlayerPage() {
                       {formatTime(duration())}
                     </Text>
                   </View>
-                  <View class="flex-row items-center justify-center gap-3">
-                    <IconButton icon="skip-back" label={t("playback.prev")} variant="scrim" onPress={prevEpisode} />
-                    <Button label="-10s" size="sm" variant="secondary" onPress={() => seekBy(-10)} />
-                    <IconButton
-                      icon={paused() ? "play" : "pause"}
-                      label={paused() ? t("playback.resume") : t("playback.pause")}
-                      variant="glass"
-                      size="lg"
-                      onPress={togglePause}
-                    />
-                    <Button label="+10s" size="sm" variant="secondary" onPress={() => seekBy(10)} />
-                    <IconButton icon="skip-forward" label={t("playback.next")} variant="scrim" onPress={nextEpisode} />
+                  <View class={`flex-row items-center ${compact() ? "justify-center gap-2" : "justify-between gap-3"}`}>
+                    <If when={!compact()}>
+                      <View class="flex-row items-center gap-2">
+                        <IconButton
+                          icon="volume"
+                          label={muted() ? t("playback.unmute") : t("playback.mute")}
+                          variant="scrim"
+                          onPress={() => muted.set(!muted())}
+                        />
+                        <Pressable
+                          onPress={cycleRate}
+                          accessibilityLabel={t("playback.speed")}
+                          class="rounded-full bg-foreground/15 px-3 py-1.5"
+                        >
+                          <Text class="text-[12px] font-semibold text-foreground">{rate().toFixed(2).replace(/\.?0+$/, "")}x</Text>
+                        </Pressable>
+                      </View>
+                    </If>
+                    <View class="flex-row items-center justify-center gap-2">
+                      <IconButton icon="skip-back" label={t("playback.prev")} variant="scrim" size={compact() ? "sm" : "md"} onPress={prevEpisode} />
+                      <Button label="-10s" size="sm" variant="secondary" onPress={() => seekBy(-10)} />
+                      <IconButton
+                        icon={paused() ? "play" : "pause"}
+                        label={paused() ? t("playback.resume") : t("playback.pause")}
+                        variant="glass"
+                        size="lg"
+                        tone="on-primary"
+                        class="bg-primary hover:bg-primary/90 active:bg-primary/80"
+                        onPress={togglePause}
+                      />
+                      <Button label="+10s" size="sm" variant="secondary" onPress={() => seekBy(10)} />
+                      <IconButton icon="skip-forward" label={t("playback.next")} variant="scrim" size={compact() ? "sm" : "md"} onPress={nextEpisode} />
+                    </View>
+                    <If when={!compact()}>
+                      <View class="flex-row items-center gap-2">
+                        <If when={tv()}>
+                          <IconButton icon="list" label={t("playback.playlist")} variant="scrim" onPress={() => showPlaylist.set(true)} />
+                        </If>
+                      </View>
+                    </If>
                   </View>
+                  <If when={compact()}>
+                    <View class="flex-row items-center justify-between pt-1">
+                      <View class="flex-row items-center gap-2">
+                        <IconButton
+                          icon="volume"
+                          label={muted() ? t("playback.unmute") : t("playback.mute")}
+                          variant="scrim"
+                          size="sm"
+                          onPress={() => muted.set(!muted())}
+                        />
+                        <Pressable onPress={cycleRate} accessibilityLabel={t("playback.speed")} class="rounded-full bg-foreground/15 px-3 py-1">
+                          <Text class="text-[11px] font-semibold text-foreground">{rate().toFixed(2).replace(/\.?0+$/, "")}x</Text>
+                        </Pressable>
+                      </View>
+                      <Text class="text-[11px] text-muted-foreground line-clamp-1">{item()?.episodeName ?? ""}</Text>
+                    </View>
+                  </If>
                 </View>
+
+                {/* Playlist drawer: stays inside the player so opening it never unmounts or pauses NativePlayer. */}
+                <If when={showPlaylist() && session() !== null}>
+                  {() => {
+                    const s = () => session()!;
+                    const side = () => formFactor() === "tv" || formFactor() === "desktop";
+                    return (
+                      <View class={`absolute inset-0 ${side() ? "flex-row" : "flex-col justify-end"} bg-scrim`}>
+                        <Pressable class="flex-1" onPress={() => showPlaylist.set(false)} accessibilityLabel={t("common.close")}>
+                          <View class="flex-1" />
+                        </Pressable>
+                        <View
+                          class={`bg-background ${side() ? "h-full w-[420px] border-l border-border" : "max-h-[72%] w-full rounded-t-2xl border-t border-border"}`}
+                        >
+                          <View class="flex-row items-center justify-between border-b border-border px-5 py-4">
+                            <View class="min-w-0 flex-1 flex-col gap-0.5">
+                              <Text class="text-[18px] font-bold text-foreground">{t("playback.list_title")}</Text>
+                              <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                                {s().title} · {t("playback.list_count", { count: s().items.length })}
+                              </Text>
+                            </View>
+                            <IconButton icon="close" label={t("common.close")} variant="ghost" onPress={() => showPlaylist.set(false)} />
+                          </View>
+                          <Scroll class="flex-1">
+                            <View class={`flex-col ${GAP.tight} p-3`}>
+                              <Each of={s().items} key={(item, index) => `${index}:${item.episodeUrl}`}>
+                                {(item, index) => (
+                                  <Pressable
+                                    onPress={() => {
+                                      selectPlaybackIndex(index());
+                                      showPlaylist.set(false);
+                                    }}
+                                    accessibilityLabel={item().episodeName}
+                                    class={`rounded-xl ${index() === s().index ? "bg-primary/10" : ""}`}
+                                  >
+                                    <View class="flex-row items-center gap-3 px-3 py-2.5">
+                                      <Text class="w-7 text-[13px] font-bold text-muted-foreground">
+                                        {String(index() + 1).padStart(2, "0")}
+                                      </Text>
+                                      <View class="min-w-0 flex-1 flex-col">
+                                        <Text class="text-[15px] font-semibold text-foreground line-clamp-1">
+                                          {item().episodeName}
+                                        </Text>
+                                        <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                                          {item().sourceName} · {item().lineName}
+                                        </Text>
+                                      </View>
+                                      <If when={index() === s().index}>
+                                        <Text class="text-[12px] font-bold text-primary">{t("playback.now")}</Text>
+                                      </If>
+                                    </View>
+                                  </Pressable>
+                                )}
+                              </Each>
+                            </View>
+                          </Scroll>
+                        </View>
+                      </View>
+                    );
+                  }}
+                </If>
               </>
             )}
           </If>

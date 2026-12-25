@@ -8,7 +8,6 @@ import { SectionView } from "../../components";
 import {
   Button,
   Card,
-  Centered,
   Empty,
   formFactor,
   GAP,
@@ -16,7 +15,6 @@ import {
   Page,
   Pressable,
   Skeleton,
-  Spinner,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
@@ -63,7 +61,7 @@ function titleSize(): number {
   }
 }
 
-const DETAIL_PRELOAD_PX = 240;
+const DETAIL_PRELOAD_PX = 120;
 
 function DetailRowSkeleton(props: { count: number; width: number; height: number; round?: boolean }) {
   return (
@@ -81,6 +79,67 @@ function DetailRowSkeleton(props: { count: number; width: number; height: number
           />
         )}
       </Each>
+    </View>
+  );
+}
+
+function DetailSkeleton() {
+  const banner = () => {
+    switch (formFactor()) {
+      case "tv":
+        return 400;
+      case "desktop":
+        return 320;
+      case "tablet":
+        return 300;
+      default:
+        return 220;
+    }
+  };
+  const poster = posterBox();
+  return (
+    <View class={`flex-1 ${GAP.section} py-4`} accessibilityElementsHidden>
+      <View class={gutterX()}>
+        <Skeleton class="w-full rounded-(--radius)" style={{ height: banner() }} />
+      </View>
+      <View class={gutterX()}>
+        <Card padded>
+          <View class="flex-row items-start gap-4">
+            <Skeleton class="shrink-0 rounded-(--radius)" style={{ width: poster.w, height: poster.h }} />
+            <View class="min-w-0 flex-1 flex-col gap-3">
+              <Skeleton class="h-7 w-2/3" round />
+              <Skeleton class="h-4 w-1/3" round />
+              <Skeleton class="h-4 w-1/4" round />
+              <View class="flex-row gap-2 pt-2">
+                <Skeleton class="h-9 w-24 rounded-full" />
+                <Skeleton class="h-9 w-20 rounded-full" />
+                <Skeleton class="h-9 w-20 rounded-full" />
+              </View>
+            </View>
+          </View>
+        </Card>
+      </View>
+      <View class={gutterX()}>
+        <Card padded>
+          <View class="flex-col gap-3">
+            <Skeleton class="h-4 w-3/4" round />
+            <Skeleton class="h-4 w-2/3" round />
+            <Skeleton class="h-4 w-1/2" round />
+          </View>
+        </Card>
+      </View>
+      <View class={`flex-col ${GAP.compact}`}>
+        <View class={gutterX()}>
+          <Skeleton class="h-6 w-24" round />
+        </View>
+        <DetailRowSkeleton count={6} width={formFactor() === "phone" ? 78 : 96} height={formFactor() === "phone" ? 56 : 72} round />
+      </View>
+      <View class={`flex-col ${GAP.compact}`}>
+        <View class={gutterX()}>
+          <Skeleton class="h-6 w-20" round />
+        </View>
+        <DetailRowSkeleton count={4} width={240} height={135} />
+      </View>
     </View>
   );
 }
@@ -147,7 +206,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
     (input, info) => (input ? loadRelated(input.info, input.id, info.signal) : Promise.resolve([] as Media[])),
   );
 
-  const relatedItems = () => (related() ?? []).slice(0, 12);
+  const relatedItems = () => (related() ?? []).slice(0, 8);
   const favorite = () => isFavorite(props.route.mediaId);
   const openList = (listId: string, title: string) => {
     const info = plugin();
@@ -181,12 +240,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
 
           <If when={!!plugin()}>
             <If when={detail.loading() && !detail()}>
-              <Centered>
-                <View class="items-center gap-3">
-                  <Spinner size="md" tone="muted" />
-                  <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
-                </View>
-              </Centered>
+              <DetailSkeleton />
             </If>
 
             <If when={detail.error() !== undefined && !detail()}>

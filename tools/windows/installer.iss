@@ -1,24 +1,24 @@
-﻿; Inno Setup 6 per-user Windows installer for NTV.
+﻿; Inno Setup 6 per-user Windows installer for LeTV.
 ;
-; Invoked by `tools/release-windows.mjs` AFTER `libmpv-2.dll` is placed inside the staged `NTV/`
-; directory. Installs into `%LOCALAPPDATA%\Programs\NTV` (`PrivilegesRequired=lowest`) so
+; Invoked by `tools/release-windows.mjs` AFTER `libmpv-2.dll` is placed inside the staged `LeTV/`
+; directory. Installs into `%LOCALAPPDATA%\Programs\LeTV` (`PrivilegesRequired=lowest`) so
 ; `nsh/updater` can replace files in place without UAC prompts while preserving `unins000.*`.
 ;
 ; Clean uninstall guarantees:
-; - Runs `NTV.exe --nsh-unregister` (cleans AppUserModelId & notification COM CLSID).
+; - Runs `LeTV.exe --nsh-unregister` (cleans AppUserModelId & notification COM CLSID).
 ; - Removes `{app}` (including files added by subsequent `.zip` auto-updates), updater leftovers
 ;   (`{app}\.nsh-updater-*` and sibling `.nsh-updater-staged-*-<app>`), shortcuts, and ARP entry.
-; - Removes NTV-owned HKCU file-type ProgID (`com.ntv.app.1` & `.torrent\OpenWithProgids`).
-; - Path-guards HKCU `stremio`, `magnet`, and `Run\com.ntv.app` so other apps' handlers are kept.
-; - Removes `%LOCALAPPDATA%\com.ntv.app` caches (WebView2, images, torrent-cache, covers, subs).
-; - Removes `%APPDATA%\com.ntv.app` user data by default (opt-out via uninstall dialog checkbox or
-;   `/KEEPDATA` switch for unattended runs), and NEVER touches `%USERPROFILE%\Downloads\NTV`.
+; - Removes LeTV-owned HKCU file-type ProgID (`com.letv.app.1` & `.torrent\OpenWithProgids`).
+; - Path-guards HKCU `stremio`, `magnet`, and `Run\com.letv.app` so other apps' handlers are kept.
+; - Removes `%LOCALAPPDATA%\com.letv.app` caches (WebView2, images, torrent-cache, covers, subs).
+; - Removes `%APPDATA%\com.letv.app` user data by default (opt-out via uninstall dialog checkbox or
+;   `/KEEPDATA` switch for unattended runs), and NEVER touches `%USERPROFILE%\Downloads\LeTV`.
 
 #ifndef AppName
-  #define AppName "NTV"
+  #define AppName "LeTV"
 #endif
 #ifndef AppId
-  #define AppId "com.ntv.app"
+  #define AppId "com.letv.app"
 #endif
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -45,10 +45,10 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 VersionInfoVersion={#AppNumericVersion}
-AppPublisher=NTV
-AppPublisherURL=https://github.com/Ackites/NTV
-AppSupportURL=https://github.com/Ackites/NTV/issues
-AppUpdatesURL=https://github.com/Ackites/NTV/releases
+AppPublisher=LeTV
+AppPublisherURL=https://github.com/sixinyiyu/tv
+AppSupportURL=https://github.com/sixinyiyu/tv/issues
+AppUpdatesURL=https://github.com/sixinyiyu/tv/releases
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -308,7 +308,7 @@ begin
     AppDir := ExpandConstant('{app}');
     InstalledExe := ExpandConstant('{app}\{#AppName}.exe');
 
-    // Remove NTV-owned file-type ProgID registration unconditionally.
+    // Remove LeTV-owned file-type ProgID registration unconditionally.
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\{#AppId}.1');
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\.torrent\OpenWithProgids', '{#AppId}.1');
 
@@ -328,7 +328,7 @@ begin
       DelTree(LocalDataDir, True, True, True);
 
     // Wipe roaming user data unless opted out via checkbox or `/KEEPDATA`.
-    // Never touch `%USERPROFILE%\Downloads\NTV` (user backup exports).
+    // Never touch `%USERPROFILE%\Downloads\LeTV` (user backup exports).
     if ShouldDeleteUserData then
     begin
       RoamingDataDir := ExpandConstant('{userappdata}\{#AppId}');

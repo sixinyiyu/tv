@@ -26,7 +26,7 @@ export {
 export { Page, PageBody, PaneLevel, DesktopChrome } from "./page";
 export { createSelector } from "./selector";
 export { GAP, LAYOUT_SPACE, PAD, PAD_X, PAD_Y, SPACE, type SpaceToken } from "./spacing";
-export { Spinner } from "./spinner";
+export { Skeleton, Spinner } from "./spinner";
 export { Badge, Card, Centered, Empty, IconTile, ListItem, ListSection, Separator } from "./surface";
 export { TabBarSpacer, TabLayout, TabPane } from "./tab-layout";
 export type { TabItem } from "./tab-layout";

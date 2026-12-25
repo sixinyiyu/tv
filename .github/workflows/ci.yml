@@ -19,6 +19,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   rust:
@@ -32,11 +34,13 @@ jobs:
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ci-rust
           workspaces: |
             ext/ntv-i18n
             ext/ntv-native
             ext/ntv-player
             ext/ntv-torrent
+          cache-directories: target
       - name: Formatting
         run: for crate in ntv-i18n ntv-native ntv-player ntv-torrent; do (cd "ext/$crate" && cargo fmt --check); done
       - name: Clippy
@@ -58,6 +62,7 @@ jobs:
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ci-app
           workspaces: |
             ext/ntv-native
             ext/ntv-player
@@ -99,7 +104,9 @@ jobs:
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ci-sdk
           workspaces: ext/ntv-native
+          cache-directories: target
       - name: The engine the SDK runs plugins in (ntv-plugin)
         run: cargo build --locked --features cli --bin ntv-plugin --manifest-path ext/ntv-native/Cargo.toml
       - name: Install the SDK's dependencies

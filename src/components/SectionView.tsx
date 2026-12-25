@@ -1,8 +1,9 @@
 // Renders one normalized catalog `Section` with the layout its plugin chose. Sizes follow the active form
 // factor (TV 10-foot, desktop, tablet, phone); cards are Pressable so the TV remote can focus them.
-import { Image, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import type { Fact, Media, Person, Section, Tile } from "ntv-native";
 import { t } from "../core/i18n";
+import { AppImage } from "./AppImage";
 import { MediaPoster, mediaMeta } from "./MediaPoster";
 import {
   Card,
@@ -127,7 +128,7 @@ function HeroBanner(props: {
         }
       >
         {(src) => (
-          <Image
+          <AppImage
             src={src()}
             style={{ objectFit: "cover" }}
             class="absolute inset-0 w-full h-full"
@@ -234,7 +235,7 @@ function BackdropCard(props: { media: Media; onPress?: () => void }) {
           else={<Icon name="film" size="lg" tone="muted" />}
         >
           {(src) => (
-            <Image
+            <AppImage
               src={src()}
               style={{ objectFit: "cover" }}
               class="w-full h-full"
@@ -296,7 +297,7 @@ function PersonCard(props: { person: Person }) {
       >
         <If when={props.person.avatar ?? null} else={<Icon name="user" size="lg" tone="muted" />}>
           {(src) => (
-            <Image
+            <AppImage
               src={src()}
               style={{ objectFit: "cover" }}
               class="w-full h-full"
@@ -324,7 +325,7 @@ function ImagesRow(props: { images: string[] }) {
               class="overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
               style={{ width: size().w, height: size().h }}
             >
-              <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+              <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
             </View>
           )}
         </Each>

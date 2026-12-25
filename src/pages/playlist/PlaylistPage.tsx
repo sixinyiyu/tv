@@ -1,6 +1,7 @@
 // 播放列表页: the active playback queue beside the current episode, with a preview card and the
 // "接下来播放" list; selecting an item switches the queue index and returns to the player.
-import { Image, Scroll, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
+import { AppImage } from "../../components/AppImage";
 import {
   Card,
   Empty,
@@ -76,7 +77,7 @@ export function PlaylistPage() {
                     >
                       <If when={s().media.backdrop ?? s().media.poster ?? null}>
                         {(src) => (
-                          <Image
+                          <AppImage
                             src={src()}
                             style={{ objectFit: "cover" }}
                             class="absolute inset-0 w-full h-full"

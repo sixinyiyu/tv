@@ -1,6 +1,7 @@
 // A poster card (2:3) reused by the dynamic home rows, content channel grids and catalog lists.
 // Its size follows the active form factor: 156×216 on TV, 126×162 on desktop, 140×190 on tablet, 112×155 on phone.
-import { Image, Text, View } from "nsh";
+import { Text, View } from "nsh";
+import { AppImage } from "./AppImage";
 import type { Media } from "ntv-native";
 import { formFactor } from "./ui";
 import { Icon } from "./ui";
@@ -44,7 +45,7 @@ export function MediaPoster(props: { media: Media }) {
       >
         <If when={props.media.poster ?? null} else={<Icon name="film" size="lg" tone="muted" />}>
           {(src) => (
-            <Image
+            <AppImage
               src={src()}
               style={{ objectFit: "cover" }}
               class="w-full h-full"

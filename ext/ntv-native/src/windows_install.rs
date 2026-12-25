@@ -1,7 +1,7 @@
 //! Windows installer registry synchronization for Add/Remove Programs (`DisplayVersion`).
 //!
-//! When NTV is installed via the per-user Inno Setup installer (`AppId=com.ntv.app`), later
-//! in-place `.zip` updates delivered by `nsh/updater` replace `NTV.exe` directly without running
+//! When LeTV is installed via the per-user Inno Setup installer (`AppId=com.letv.app`), later
+//! in-place `.zip` updates delivered by `nsh/updater` replace `LeTV.exe` directly without running
 //! Setup again, leaving the HKCU Uninstall `DisplayVersion` value stale. Calling
 //! [`DesktopInstall::sync_display_version`] once on startup updates `DisplayVersion` only when the
 //! registered `InstallLocation` matches the running executable's directory (so portable copies
@@ -337,8 +337,8 @@ mod tests {
 
     #[test]
     fn validates_app_id_and_version() {
-        assert_eq!(validate_app_id("com.ntv.app"), Some("com.ntv.app"));
-        assert_eq!(validate_app_id(" com.ntv.app "), Some("com.ntv.app"));
+        assert_eq!(validate_app_id("com.letv.app"), Some("com.letv.app"));
+        assert_eq!(validate_app_id(" com.letv.app "), Some("com.letv.app"));
         assert_eq!(validate_app_id(""), None);
         assert_eq!(validate_app_id(r"com.ntv\evil"), None);
         assert_eq!(validate_app_id("com.ntv/evil"), None);

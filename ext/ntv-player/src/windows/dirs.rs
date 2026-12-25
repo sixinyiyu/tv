@@ -93,35 +93,35 @@ mod tests {
     fn dirs_match_cover_store_layout_with_and_without_cache_dir() {
         let fb = PathBuf::from(r"C:\Temp\fb");
         let both = dirs_from_inputs(
-            Some(PathBuf::from(r"C:\Users\u\AppData\Local\com.ntv.app")),
-            Some(PathBuf::from(r"C:\Users\u\AppData\Roaming\com.ntv.app")),
+            Some(PathBuf::from(r"C:\Users\u\AppData\Local\com.letv.app")),
+            Some(PathBuf::from(r"C:\Users\u\AppData\Roaming\com.letv.app")),
             fb.clone(),
         );
         assert_eq!(
             both.cache_root,
-            PathBuf::from(r"C:\Users\u\AppData\Local\com.ntv.app")
+            PathBuf::from(r"C:\Users\u\AppData\Local\com.letv.app")
         );
         assert_eq!(
             both.cover_cache_dir,
-            PathBuf::from(r"C:\Users\u\AppData\Local\com.ntv.app\ntv-covers")
+            PathBuf::from(r"C:\Users\u\AppData\Local\com.letv.app\ntv-covers")
         );
         assert_eq!(
             both.cover_custom_dir,
-            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.ntv.app\files\ntv-covers")
+            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.letv.app\files\ntv-covers")
         );
 
         let data_only = dirs_from_inputs(
             None,
-            Some(PathBuf::from(r"C:\Users\u\AppData\Roaming\com.ntv.app")),
+            Some(PathBuf::from(r"C:\Users\u\AppData\Roaming\com.letv.app")),
             fb.clone(),
         );
         assert_eq!(
             data_only.cache_root,
-            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.ntv.app\cache")
+            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.letv.app\cache")
         );
         assert_eq!(
             data_only.cover_cache_dir,
-            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.ntv.app\cache\ntv-covers")
+            PathBuf::from(r"C:\Users\u\AppData\Roaming\com.letv.app\cache\ntv-covers")
         );
 
         let neither = dirs_from_inputs(None, None, fb.clone());

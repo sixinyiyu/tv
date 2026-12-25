@@ -5,7 +5,8 @@ import { computed, resource, Text, View } from "nsh";
 import type { Media, Section } from "ntv-native";
 import { t } from "../core/i18n";
 import { loadCatalogList, type PluginInfo } from "../core/plugins";
-import { Button, GAP, gutterX, Spinner } from "./ui";
+import { Button, GAP, gutterX, Skeleton } from "./ui";
+import { posterSize } from "./MediaPoster";
 import { SectionView } from "./SectionView";
 
 export interface SectionBlockProps {
@@ -14,6 +15,35 @@ export interface SectionBlockProps {
   onOpenList: (listId: string, title: string) => void;
   onOpenMedia: (media: Media) => void;
   onOpenPage?: (pageId: string, title: string) => void;
+}
+
+function SectionLoadingSkeleton(props: { section: Section }) {
+  const dimensions = () => {
+    if (props.section.layout === "hero") return { w: 300, h: 170 };
+    if (props.section.layout === "backdrops") return { w: 260, h: 146 };
+    return { w: posterSize().w, h: posterSize().h };
+  };
+  return (
+    <View class={`flex-col ${GAP.compact}`}>
+      <View class={`flex-row items-center justify-between ${gutterX()}`}>
+        <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
+      </View>
+      <View class="flex-row gap-3 overflow-hidden px-2">
+        <Each of={[0, 1, 2, 3, 4, 5]} key="index">
+          {(_, index) => (
+            <Skeleton
+              class="shrink-0"
+              style={{
+                width: dimensions().w,
+                height: dimensions().h,
+                opacity: Math.max(0.35, 1 - index() * 0.1),
+              }}
+            />
+          )}
+        </Each>
+      </View>
+    </View>
+  );
 }
 
 export function SectionBlock(props: SectionBlockProps) {
@@ -38,23 +68,20 @@ export function SectionBlock(props: SectionBlockProps) {
     <If
       when={!needsList() || (page()?.items.length ?? 0) > 0}
       else={
-        <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
-          <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
-          <If
-            when={page.loading()}
-            else={
+        <If
+          when={page.loading()}
+          else={
+            <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
+              <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
               <View class="flex-row items-center gap-2">
                 <Text class="text-[13px] text-muted-foreground">{t("common.load_failed")}</Text>
                 <Button label={t("common.retry")} size="sm" variant="ghost" onPress={() => page.refetch()} />
               </View>
-            }
-          >
-            <View class="flex-row items-center gap-2">
-              <Spinner size="sm" tone="muted" />
-              <Text class="text-[13px] text-muted-foreground">{t("common.loading")}</Text>
             </View>
-          </If>
-        </View>
+          }
+        >
+          <SectionLoadingSkeleton section={props.section} />
+        </If>
       }
     >
       <SectionView

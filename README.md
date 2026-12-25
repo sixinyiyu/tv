@@ -11,7 +11,7 @@
 ```
 .
 ├── App.tsx                     # 应用入口（nsh 约定）：挂载 <Window> + 根 NavStack + 启动遮罩
-├── nsh.json                    # 应用清单：包名 com.ntv.app、版本、图标、Rust 扩展、schemes/fileTypes、Android 选项
+├── nsh.json                    # 应用清单：包名 com.letv.app、版本、图标、Rust 扩展、schemes/fileTypes、Android 选项
 ├── theme.json                  # 设计 token：light/dark 两套色板 + radius / radius-artwork
 ├── tsconfig.json               # 继承 .nsh/tsconfig.json，排除 plugin-sdk 与 node_modules
 ├── Cargo.lock                  # 应用打包所用 Rust 依赖锁文件（由 tools/rust-lock.mjs 同步到 .nsh 工作区）

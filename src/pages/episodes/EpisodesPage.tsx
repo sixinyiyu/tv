@@ -1,6 +1,7 @@
 // 分集页: matches the media against every configured playback source (Sources.search → Sources.detail),
 // lists the source lines and their episodes, and starts playback from the selected episode.
-import { computed, Image, resource, Scroll, signal, Text, View } from "nsh";
+import { computed, resource, Scroll, signal, Text, View } from "nsh";
+import { AppImage } from "../../components/AppImage";
 import type { Episode, Media, PlayLine, SourceItem } from "ntv-native";
 import {
   Button,
@@ -155,7 +156,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
             <If when={poster()}>
               {(src) => (
                 <View class="w-[96px] h-[132px] shrink-0 overflow-hidden rounded-(--radius) bg-secondary">
-                  <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.route.title} />
+                  <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.route.title} />
                 </View>
               )}
             </If>
@@ -241,7 +242,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                               >
                                 <If when={backdrop()}>
                                   {(src) => (
-                                    <Image
+                                    <AppImage
                                       src={src()}
                                       style={{ objectFit: "cover" }}
                                       class="absolute inset-0 w-full h-full"

@@ -1,6 +1,6 @@
 {
-  "name": "NTV",
-  "id": "com.ntv.app",
+  "name": "LeTV",
+  "id": "com.letv.app",
   "version": "1.3.0",
   "build": 4,
   "theme": "theme.json",

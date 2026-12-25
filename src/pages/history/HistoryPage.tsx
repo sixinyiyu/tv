@@ -1,6 +1,7 @@
 // 观看历史页: watch history persisted from the player's progress events; selecting an entry opens its
 // detail page, or the history can be cleared.
-import { Image, Scroll, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
+import { AppImage } from "../../components/AppImage";
 import { AlertDialog } from "nsh/base";
 import {
   Button,
@@ -72,7 +73,7 @@ export function HistoryPage() {
                         <View class="relative w-[160px] h-[90px] shrink-0 overflow-hidden rounded-(--radius) bg-secondary">
                           <If when={entry().backdrop ?? entry().poster ?? null}>
                             {(src) => (
-                              <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                              <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
                             )}
                           </If>
                           <If when={entry().duration > 0}>

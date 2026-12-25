@@ -5,6 +5,7 @@
 //
 // Usage: node tools/release-android.mjs [--abi arm64-v8a --abi x86_64] [--keystore <file>]
 //                                       [--password-file <file>] [--alias <alias>] [--install [--serial <device>]]
+//                                       [--skip-notices]
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -28,6 +29,7 @@ main(() => {
       alias: { type: "string", default: process.env.NTV_KEY_ALIAS || "ntv" },
       install: { type: "boolean", default: false },
       serial: { type: "string" },
+      "skip-notices": { type: "boolean", default: false },
     },
   });
   const unknown = values.abi.filter((a) => !ABIS.includes(a));
@@ -45,7 +47,7 @@ main(() => {
 
   console.log(`${checkLock()} Rust dependencies at the versions of Cargo.lock`);
   buildGlue();
-  console.log(`${writeNotices()} third-party components in the notices`);
+  if (!values["skip-notices"]) console.log(`${writeNotices()} third-party components in the notices`);
   const runtime = patchedRuntime();
   env.NSH_RUNTIME = runtime;
 

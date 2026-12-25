@@ -1,7 +1,8 @@
 // Renders a declarative `CatalogPage` returned by `Catalog.page()`:
 // - template "topic"/"channel": header (+ backdrop) + chips/sorts + SectionBlocks
 // - template "campaign": banner + countdown + benefits + actions + sections + rules text
-import { computed, effect, Image, openUrl, resource, Scroll, signal, Text, View } from "nsh";
+import { computed, effect, openUrl, resource, Scroll, signal, Text, View } from "nsh";
+import { AppImage } from "../../components/AppImage";
 import type { CatalogPage } from "ntv-native";
 import { SectionBlock } from "../../components/SectionBlock";
 import {
@@ -148,7 +149,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                 >
                   {(src) => (
                     <View class="relative w-full overflow-hidden rounded-(--radius) bg-secondary" style={{ height: headerHeight() }}>
-                      <Image src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={current().title} />
+                      <AppImage src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={current().title} />
                       <View
                         class="absolute inset-0"
                         style={{ backgroundImage: "linear-gradient(90deg, rgba(5,8,11,0.94) 0%, rgba(5,8,11,0.62) 45%, rgba(5,8,11,0.25) 100%), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)" }}

@@ -1,8 +1,9 @@
 // 播放详情 page (Catalog.detail): full-bleed backdrop, poster, title/tags/overview, play/episodes/favorite
 // actions, facts, cast, stills, extra sections and related titles from Catalog.related().
-import { computed, Image, resource, Scroll, Text, View } from "nsh";
+import { computed, resource, Scroll, signal, Text, View } from "nsh";
 import type { Media, Person } from "ntv-native";
-import { MediaPoster } from "../../components/MediaPoster";
+import { AppImage } from "../../components/AppImage";
+import { MediaPoster, posterSize } from "../../components/MediaPoster";
 import { SectionView } from "../../components";
 import {
   Button,
@@ -14,6 +15,7 @@ import {
   gutterX,
   Page,
   Pressable,
+  Skeleton,
   Spinner,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
@@ -61,6 +63,28 @@ function titleSize(): number {
   }
 }
 
+const DETAIL_PRELOAD_PX = 240;
+
+function DetailRowSkeleton(props: { count: number; width: number; height: number; round?: boolean }) {
+  return (
+    <View class="flex-row gap-3 overflow-hidden px-2 py-1">
+      <Each of={Array.from({ length: props.count }, (_, index) => index)} key="index">
+        {(_, index) => (
+          <Skeleton
+            class="shrink-0"
+            round={props.round}
+            style={{
+              width: props.width,
+              height: props.height,
+              opacity: Math.max(0.35, 1 - index() * 0.1),
+            }}
+          />
+        )}
+      </Each>
+    </View>
+  );
+}
+
 function CastCard(props: { person: Person }) {
   const size = () => (formFactor() === "phone" ? 56 : 72);
   return (
@@ -71,7 +95,7 @@ function CastCard(props: { person: Person }) {
       >
         <If when={props.person.avatar ?? null}>
           {(src) => (
-            <Image
+            <AppImage
               src={src()}
               style={{ objectFit: "cover" }}
               class="w-full h-full"
@@ -89,6 +113,18 @@ function CastCard(props: { person: Person }) {
 }
 
 export function MediaDetailPage(props: { route: DetailRoute }) {
+  const scrollY = signal(0);
+  const viewportH = signal(0);
+  const castTop = signal(Number.MAX_SAFE_INTEGER);
+  const extraTop = signal(Number.MAX_SAFE_INTEGER);
+  const stillsTop = signal(Number.MAX_SAFE_INTEGER);
+  const relatedTop = signal(Number.MAX_SAFE_INTEGER);
+  const near = (top: () => number) => top() <= scrollY() + viewportH() + DETAIL_PRELOAD_PX;
+  const handleScroll = (event: { offset: { y: number }; size: { height: number } }) => {
+    scrollY.set(event.offset.y);
+    viewportH.set(event.size.height);
+  };
+
   const plugin = computed(() => {
     const language = uiLanguage();
     return listPlugins(language).find((item) => item.id === props.route.pluginId) ?? null;
@@ -111,6 +147,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
     (input, info) => (input ? loadRelated(input.info, input.id, info.signal) : Promise.resolve([] as Media[])),
   );
 
+  const relatedItems = () => (related() ?? []).slice(0, 12);
   const favorite = () => isFavorite(props.route.mediaId);
   const openList = (listId: string, title: string) => {
     const info = plugin();
@@ -118,7 +155,9 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
   };
   const openMedia = (media: Media) => {
     const info = plugin();
-    if (info) nav.openDetail(info.id, media.id, media.title);
+    // Replace the current detail page instead of stacking another one, so its images and resource
+    // data do not stay alive behind the newly opened detail page.
+    if (info) nav.replace({ name: "detail", pluginId: info.id, mediaId: media.id, title: media.title });
   };
   const openEpisodes = () => {
     const info = plugin();
@@ -132,7 +171,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
 
   return (
     <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
-      <Scroll class="flex-1">
+      <Scroll class="flex-1" onScroll={handleScroll} onLayout={({ bounds }) => viewportH.set(bounds.size.height)} scrollEventThrottle={100}>
         <View class={`flex-1 ${GAP.section} py-4`}>
           <If when={!plugin()}>
             <Empty icon="alert" title={t("plugins.missing")}>
@@ -179,7 +218,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           }
                         >
                           {(src) => (
-                            <Image
+                            <AppImage
                               src={src()}
                               style={{ objectFit: "cover" }}
                               class="absolute inset-0 w-full h-full"
@@ -201,7 +240,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           >
                             <If when={media().poster ?? null}>
                               {(src) => (
-                                <Image
+                                <AppImage
                                   src={src()}
                                   style={{ objectFit: "cover" }}
                                   class="w-full h-full"
@@ -281,72 +320,99 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
 
                     {/* Cast */}
                     <If when={d().cast.length > 0 || d().directors.length > 0}>
-                      <View class={`flex-col ${GAP.compact}`}>
+                      <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => castTop.set(bounds.origin.y)}>
                         <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.cast")}</Text>
-                        <View class={gutterX()}>
-                          <Scroll horizontal class="w-full" scrollbar={false}>
-                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
-                              <Each of={[...d().directors, ...d().cast]} key="index">
-                                {(person) => <CastCard person={person()} />}
-                              </Each>
-                            </View>
-                          </Scroll>
-                        </View>
+                        <If
+                          when={near(castTop)}
+                          else={
+                            <DetailRowSkeleton
+                              count={6}
+                              width={formFactor() === "phone" ? 78 : 96}
+                              height={formFactor() === "phone" ? 56 : 72}
+                              round
+                            />
+                          }
+                        >
+                          <View class={gutterX()}>
+                            <Scroll horizontal class="w-full" scrollbar={false}>
+                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                <Each of={[...d().directors, ...d().cast]} key="index">
+                                  {(person) => <CastCard person={person()} />}
+                                </Each>
+                              </View>
+                            </Scroll>
+                          </View>
+                        </If>
                       </View>
                     </If>
 
                     {/* Stills */}
                     <If when={d().backdrops.length > 0}>
-                      <View class={`flex-col ${GAP.compact}`}>
+                      <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => stillsTop.set(bounds.origin.y)}>
                         <View class={`flex-row items-center justify-between ${gutterX()}`}>
                           <Text class="text-[21px] font-bold text-foreground">{t("detail.stills")}</Text>
                         </View>
-                        <View class={gutterX()}>
-                          <Scroll horizontal class="w-full" scrollbar={false}>
-                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
-                              <Each of={d().backdrops} key="index">
-                                {(src) => (
-                                  <View class="w-[240px] h-[135px] overflow-hidden rounded-(--radius) bg-secondary">
-                                    <Image src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
-                                  </View>
-                                )}
-                              </Each>
-                            </View>
-                          </Scroll>
-                        </View>
+                        <If
+                          when={near(stillsTop)}
+                          else={<DetailRowSkeleton count={4} width={240} height={135} />}
+                        >
+                          <View class={gutterX()}>
+                            <Scroll horizontal class="w-full" scrollbar={false}>
+                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                <Each of={d().backdrops} key="index">
+                                  {(src) => (
+                                    <View class="w-[240px] h-[135px] overflow-hidden rounded-(--radius) bg-secondary">
+                                      <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                                    </View>
+                                  )}
+                                </Each>
+                              </View>
+                            </Scroll>
+                          </View>
+                        </If>
                       </View>
                     </If>
 
                     {/* Extra sections returned by the plugin */}
                     <If when={d().sections.some((section) => !section.builtin)}>
-                      <View class={gutterX()}>
-                        <Each of={d().sections.filter((section) => !section.builtin)} key={(section) => `${section.layout}:${section.id}`}>
-                          {(section) => <SectionView section={section()} onOpenList={openList} onOpenMedia={openMedia} />}
-                        </Each>
+                      <View class={gutterX()} onLayout={({ bounds }) => extraTop.set(bounds.origin.y)}>
+                        <If
+                          when={near(extraTop)}
+                          else={<DetailRowSkeleton count={4} width={posterSize().w} height={posterSize().h} />}
+                        >
+                          <Each of={d().sections.filter((section) => !section.builtin)} key={(section) => `${section.layout}:${section.id}`}>
+                            {(section) => <SectionView section={section()} onOpenList={openList} onOpenMedia={openMedia} />}
+                          </Each>
+                        </If>
                       </View>
                     </If>
 
                     {/* Related */}
-                    <If when={(related() ?? []).length > 0}>
-                      <View class={`flex-col ${GAP.compact}`}>
+                    <If when={relatedItems().length > 0}>
+                      <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => relatedTop.set(bounds.origin.y)}>
                         <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.related")}</Text>
-                        <View class={gutterX()}>
-                          <Scroll horizontal class="w-full" scrollbar={false}>
-                            <View class={`flex-row ${GAP.element} px-1 py-1`}>
-                              <Each of={related() ?? []} key={(item) => item.id}>
-                                {(item) => (
-                                  <Pressable
-                                    onPress={() => openMedia(item())}
-                                    accessibilityLabel={item().title}
-                                    class="rounded-(--radius)"
-                                  >
-                                    <MediaPoster media={item()} />
-                                  </Pressable>
-                                )}
-                              </Each>
-                            </View>
-                          </Scroll>
-                        </View>
+                        <If
+                          when={near(relatedTop)}
+                          else={<DetailRowSkeleton count={6} width={posterSize().w} height={posterSize().h} />}
+                        >
+                          <View class={gutterX()}>
+                            <Scroll horizontal class="w-full" scrollbar={false}>
+                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                <Each of={relatedItems()} key={(item) => item.id}>
+                                  {(item) => (
+                                    <Pressable
+                                      onPress={() => openMedia(item())}
+                                      accessibilityLabel={item().title}
+                                      class="rounded-(--radius)"
+                                    >
+                                      <MediaPoster media={item()} />
+                                    </Pressable>
+                                  )}
+                                </Each>
+                              </View>
+                            </Scroll>
+                          </View>
+                        </If>
                       </View>
                     </If>
                   </>

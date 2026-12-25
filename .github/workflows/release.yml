@@ -35,12 +35,56 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   NDK_VERSION: 27.1.12297006
+  # CI packaging is dominated by MSVC linking/LTO; keep cached targets shared across the
+  # three independent Rust crates and trade a little release optimization for much faster builds.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"
 
 jobs:
+  verify:
+    name: Verify app and generate runner metadata
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-verify
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: v0.11.0
+      - name: The Rust dependency versions of Cargo.lock
+        run: node tools/rust-lock.mjs
+      - name: Type check (it also writes the runner workspace the third-party notices are read from)
+        run: nsh check
+      - name: Generate third-party notices
+        run: node tools/licenses.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notices
+          path: |
+            THIRD_PARTY_NOTICES.md
+            assets/licenses.json
+          if-no-files-found: error
+
   android:
     name: Build Android APKs
     runs-on: ubuntu-24.04
     environment: release
+    needs: verify
     if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'android')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,15 +108,24 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Install the Rust toolchain of rust-toolchain.toml (with the Android targets)
         run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-android
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.11.0
           components: android
-          cache: "false"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: .
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
-      - name: Type check (it also writes the runner workspace the third-party notices are read from)
-        run: nsh check
       - name: Build and sign
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -84,7 +137,7 @@ jobs:
             keystore="$RUNNER_TEMP/release.p12"
             trap 'rm -f "$keystore"' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-            node tools/release-android.mjs --keystore "$keystore" --alias "$KEY_ALIAS"
+            node tools/release-android.mjs --keystore "$keystore" --alias "$KEY_ALIAS" --skip-notices
           elif [ -n "$TAG" ]; then
             echo "::error::the release environment lacks ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD"
             exit 1
@@ -111,6 +164,7 @@ jobs:
     name: Build iOS packages
     runs-on: macos-15
     environment: release
+    needs: verify
     if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'ios')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,15 +178,20 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-ios
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.11.0
           components: ios
-          cache: "false"
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
-      - name: Type check
-        run: nsh check
       - name: Package iOS simulator app (and device ipa when signing secrets exist)
         env:
           IOS_SIGN: ${{ secrets.IOS_SIGN_IDENTITY }}
@@ -155,6 +214,7 @@ jobs:
     name: Build macOS app
     runs-on: macos-15
     environment: release
+    needs: verify
     if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'macos')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,14 +225,20 @@ jobs:
           node-version: 24
       - name: Install the Rust toolchain of rust-toolchain.toml
         run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-macos
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.11.0
           components: macos-linker
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
-      - name: Type check
-        run: nsh check
       - name: Package macOS .app
         env:
           MACOS_SIGN: ${{ secrets.MACOS_SIGN_IDENTITY }}
@@ -197,6 +263,7 @@ jobs:
   linux:
     name: Build Linux packages
     runs-on: ubuntu-24.04
+    needs: verify
     if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'linux')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,14 +278,20 @@ jobs:
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev clang libclang-dev
       - name: Install the Rust toolchain of rust-toolchain.toml
         run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-linux
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: target
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.11.0
           components: linux-linker
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
-      - name: Type check
-        run: nsh check
       - name: Package Linux tar.gz
         run: |
           app=$(node -e "console.log(require('./nsh.json').name)")
@@ -238,6 +311,7 @@ jobs:
     name: Build Windows portable archive and installer
     runs-on: windows-latest
     environment: release
+    needs: verify
     if: github.event_name == 'push' || contains(inputs.platforms || '', 'all') || contains(inputs.platforms || '', 'windows')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -254,16 +328,29 @@ jobs:
         run: node tools/check-release.mjs "$env:TAG"
       - name: Install the Rust toolchain of rust-toolchain.toml
         run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-windows
+          workspaces: |
+            ext/ntv-native
+            ext/ntv-player
+            ext/ntv-torrent
+          cache-directories: |
+            target
+            .nsh/mpv-windows
       # NOTE: setup-nsh v1.0.0's install.ps1 splats a single NSH_COMPONENTS entry with `@compArgs`,
       # which PowerShell enumerates character by character ("no component w"). Install the component
       # in a separate step instead of passing `components: windows-linker` to the action.
       - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
         with:
           version: v0.11.0
-          cache: "false"
       - name: Install the Windows linker component
         shell: pwsh
         run: nsh component add windows-linker
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: .
       - name: Locate LLVM libclang for QuickJS bindgen
         shell: pwsh
         run: |
@@ -291,8 +378,6 @@ jobs:
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: The Rust dependency versions of Cargo.lock
         run: node tools/rust-lock.mjs
-      - name: Type check (it also writes the runner workspace the third-party notices are read from)
-        run: nsh check
       - name: Fetch and audit LGPL libmpv-2.dll
         shell: pwsh
         env:
@@ -304,10 +389,10 @@ jobs:
           } else {
             # The audited DLL lives in the rolling `mpv-windows` prerelease; use this repository's
             # when it has one, else the upstream repository that publishes it (Ackites/NTV).
-            node tools/mpv-windows/fetch.mjs --repo "$env:GITHUB_REPOSITORY" --no-sync-dev --force
+            node tools/mpv-windows/fetch.mjs --repo "$env:GITHUB_REPOSITORY" --no-sync-dev
             if ($LASTEXITCODE -ne 0) {
               Write-Host "no mpv-windows release in $env:GITHUB_REPOSITORY; trying Ackites/NTV"
-              node tools/mpv-windows/fetch.mjs --repo "Ackites/NTV" --no-sync-dev --force
+              node tools/mpv-windows/fetch.mjs --repo "Ackites/NTV" --no-sync-dev
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
@@ -317,7 +402,7 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           NSH_UPDATER_KEY: ${{ secrets.NSH_UPDATER_KEY }}
         run: |
-          node tools/release-windows.mjs --installer
+          node tools/release-windows.mjs --installer --skip-notices
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # Upload the two Windows packages as separate artifacts: the portable zip (with the updater
       # manifest and checksums) and the installer are both already compressed, so bundling them
@@ -327,7 +412,7 @@ jobs:
         with:
           name: windows-portable
           path: |
-            build/NTV-*-windows-x86_64.zip
+            build/LeTV-*-windows-x86_64.zip
             build/latest.json*
             build/notes*.md
             build/SHA256SUMS
@@ -336,7 +421,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer
-          path: build/NTV-*-windows-x86_64-setup.exe
+          path: build/LeTV-*-windows-x86_64-setup.exe
           if-no-files-found: error
 
   draft:
@@ -371,7 +456,7 @@ jobs:
           version="${TAG#v}"
           if node tools/release-notes.mjs "$version" --check; then
             node tools/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
-            gh release create "$TAG" build/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "NTV $version" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" build/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "LeTV $version" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$TAG" build/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "NTV $version" --generate-notes
+            gh release create "$TAG" build/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "LeTV $version" --generate-notes
           fi

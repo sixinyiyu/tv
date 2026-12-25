@@ -1,7 +1,8 @@
 // The dynamic home page: sections come from the chosen media library (`catalog`) plugin's `Catalog.home()`.
 // On TV/tablet/desktop the channels live in the top navigation; on phone a compact brand row + channel chips
 // sit above the content. The last successful result is cached locally and shown while loading or on failure.
-import { computed, Image, resource, Scroll, Text, View } from "nsh";
+import { computed, effect, resource, Scroll, signal, Text, View } from "nsh";
+import { AppImage } from "../../components/AppImage";
 import type { Media, Section } from "ntv-native";
 import { SectionBlock } from "../../components/SectionBlock";
 import { posterSize } from "../../components/MediaPoster";
@@ -69,7 +70,7 @@ function ContinueCard(props: { entry: HistoryEntry; onPress: () => void }) {
       <View class="relative overflow-hidden rounded-(--radius) bg-secondary" style={{ width: size().w, height: size().h }}>
         <If when={props.entry.backdrop ?? props.entry.poster ?? null}>
           {(src) => (
-            <Image src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={props.entry.title} />
+            <AppImage src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={props.entry.title} />
           )}
         </If>
         <View
@@ -144,8 +145,13 @@ function DefaultHomeFallback(props: { onPlugins: () => void; onRetry?: () => voi
   );
 }
 
+const INITIAL_HOME_ROWS = 4;
+const HOME_ROW_BATCH = 4;
+const HOME_PRELOAD_PX = 700;
+
 export function HomePage() {
   const catalog = computed(() => homeCatalog(uiLanguage()));
+  const visibleRows = signal(INITIAL_HOME_ROWS);
 
   const source = computed<HomeSource | null>(() => {
     const plugin = catalog();
@@ -184,6 +190,20 @@ export function HomePage() {
     const plugin = catalog();
     if (plugin) nav.openCatalogPage(plugin.id, pageId, title);
   };
+  // Start with the first few rows only; additional rows mount (and fetch their first page) as the
+  // user scrolls, so the home screen does not load every poster row up front.
+  effect(() => {
+    source();
+    visibleRows.set(INITIAL_HOME_ROWS);
+  });
+  const showMoreRows = () => {
+    const total = sections().length;
+    if (visibleRows() < total) visibleRows.update((count) => Math.min(total, count + HOME_ROW_BATCH));
+  };
+  const handleScroll = (event: { offset: { y: number }; contentSize: { height: number }; size: { height: number } }) => {
+    const remaining = event.contentSize.height - (event.offset.y + event.size.height);
+    if (remaining <= HOME_PRELOAD_PX) showMoreRows();
+  };
   const refresh = () => home.refetch();
   const goPlugins = () => selectRootTab("plugins");
   const history = () => watchHistory().slice(0, 8);
@@ -191,7 +211,7 @@ export function HomePage() {
   const headingSize = () => (formFactor() === "tv" ? 27 : 21);
 
   return (
-    <Scroll class="flex-1">
+    <Scroll class="flex-1" onScroll={handleScroll} scrollEventThrottle={100}>
       <View class={`flex-1 ${GAP.section} py-4`}>
         <If when={phone()}>
           <View class={`flex-col ${GAP.compact}`}>
@@ -307,7 +327,7 @@ export function HomePage() {
           </If>
 
           <If when={sections().length > 0}>
-            <Each of={sections()} key={(section) => sectionKey(section)}>
+            <Each of={sections().slice(0, visibleRows())} key={(section) => sectionKey(section)}>
               {(section) => (
                 <SectionBlock
                   section={section()}
@@ -318,6 +338,11 @@ export function HomePage() {
                 />
               )}
             </Each>
+          </If>
+          <If when={visibleRows() < sections().length}>
+            <View class="flex-row justify-center px-4 py-2">
+              <Button label={t("common.load_more")} variant="secondary" size="sm" onPress={showMoreRows} />
+            </View>
           </If>
         </If>
       </>

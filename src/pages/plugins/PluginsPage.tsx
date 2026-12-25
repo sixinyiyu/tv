@@ -18,6 +18,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage, type PluginIndex, type PluginIndexEntry } from "../../core/lib";
 import {
   addRepository,
+  catalogPlugins,
   checkPluginSource,
   chooseHomeCatalog,
   deleteRepository,
@@ -203,7 +204,7 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
         <Text class="text-[12px] text-muted-foreground">{accessLine(props.plugin.hosts)}</Text>
 
         <View class="flex-row flex-wrap items-center gap-2">
-          <If when={props.plugin.provides.includes("catalog") && !active()}>
+          <If when={props.plugin.provides.includes("catalog") && props.plugin.id !== "maccms" && !active()}>
             <Button
               label={t("media.choose_home_source", { name: props.plugin.name })}
               size="sm"
@@ -396,7 +397,7 @@ function RepositoryCard(props: { url: string }) {
 
 export function PluginsPage() {
   const plugins = computed(() => listPlugins(uiLanguage()));
-  const catalogs = computed(() => plugins().filter((plugin) => plugin.provides.includes("catalog")));
+  const catalogs = computed(() => catalogPlugins(uiLanguage()));
   const activeCatalog = computed(() => homeCatalog(uiLanguage()));
   const wide = () => formFactor() !== "phone";
   const phone = () => formFactor() === "phone";

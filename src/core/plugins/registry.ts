@@ -29,6 +29,7 @@ import {
   type PluginIndexError,
 } from "../lib/plugin-index";
 import { fetchPluginIndex, fetchPluginSource, PluginDownloadError } from "../lib/plugin-source";
+import { playbackSources } from "../sources/store";
 import {
   addPluginRepository,
   hasRepository,
@@ -59,6 +60,8 @@ export interface PluginInfo {
   origin: PluginOrigin;
   repositoryUrl?: string;
   url?: string;
+  /** Inline settings for virtual catalog entries (e.g. an imported TVBox/MacCMS site). */
+  config?: Record<string, string>;
 }
 
 /** The built-in catalog plugin the home page uses until the user picks another. */
@@ -126,7 +129,30 @@ export function listPlugins(language: string): PluginInfo[] {
 
 /** The plugins that provide a media library (the home page's source candidates). */
 export function catalogPlugins(language: string): PluginInfo[] {
-  return listPlugins(language).filter((plugin) => plugin.provides.includes("catalog"));
+  const plugins = listPlugins(language);
+  const catalogs = plugins.filter((plugin) => plugin.provides.includes("catalog") && plugin.id !== "maccms");
+  const maccms = plugins.find((plugin) => plugin.id === "maccms" && plugin.provides.includes("catalog"));
+  if (!maccms) return catalogs;
+  // Every imported/configured MacCMS playback source (TVBox type 0/1 sites included) is also a
+  // selectable home catalog, backed by the same plugin script with its API config inlined.
+  const virtual = playbackSources()
+    .filter((source) => source.pluginId === "maccms" && (source.config.api ?? "").trim())
+    .map((source) => {
+      const id = `tvbox:${source.id}`;
+      return {
+        ...maccms,
+        id,
+        name: source.name,
+        manifest: { ...maccms.manifest, id, name: source.name },
+        config: { api: (source.config.api ?? "").trim() },
+      };
+    });
+  return [...catalogs, ...virtual];
+}
+
+/** Finds a real or virtual catalog plugin (e.g. an imported TVBox site) by id. */
+export function findPluginById(language: string, id: string): PluginInfo | null {
+  return listPlugins(language).find((plugin) => plugin.id === id) ?? catalogPlugins(language).find((plugin) => plugin.id === id) ?? null;
 }
 
 /** The catalog plugin feeding the home page: the user's pick, else Douban, else the first catalog plugin. */
@@ -143,7 +169,7 @@ export function homeCatalog(language: string): PluginInfo | null {
 
 /** The catalog plugin's required settings that have not been filled in yet. */
 export function missingSettings(plugin: PluginInfo): ConfigField[] {
-  const config = pluginConfigOf(plugin.id);
+  const config = plugin.config ?? pluginConfigOf(plugin.id);
   return plugin.settings.filter((field) => {
     if (field.optional || field.kind === "bool" || field.kind === "select") return false;
     return !(config[field.name] ?? "").trim();
@@ -168,7 +194,7 @@ export function createPluginRef(plugin: PluginInfo, signal?: AbortSignal): Plugi
   }
   return {
     source: plugin.source,
-    config: pluginConfigOf(plugin.id),
+    config: plugin.config ?? pluginConfigOf(plugin.id),
     cancel: ticket,
     language: uiLanguage(),
   };

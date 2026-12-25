@@ -19,7 +19,7 @@ import {
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { isFavorite, toggleFavorite } from "../../core/library/favorites";
-import { listPlugins, loadMediaDetail, loadRelated } from "../../core/plugins";
+import { findPluginById, loadMediaDetail, loadRelated } from "../../core/plugins";
 import { nav, type DetailRoute } from "../../router";
 
 function bannerHeight(): number {
@@ -186,7 +186,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
 
   const plugin = computed(() => {
     const language = uiLanguage();
-    return listPlugins(language).find((item) => item.id === props.route.pluginId) ?? null;
+    return findPluginById(language, props.route.pluginId);
   });
 
   const detail = resource(

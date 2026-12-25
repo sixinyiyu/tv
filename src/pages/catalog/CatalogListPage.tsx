@@ -7,7 +7,7 @@ import { EndOfList } from "../../components/EndOfList";
 import { MediaPoster } from "../../components/MediaPoster";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
-import { listPlugins, loadCatalogList } from "../../core/plugins";
+import { findPluginById, loadCatalogList } from "../../core/plugins";
 import { nav, type CatalogListRoute } from "../../router";
 
 interface ListState {
@@ -21,7 +21,7 @@ interface ListState {
 export function CatalogListPage(props: { route: CatalogListRoute }) {
   const plugin = computed(() => {
     const language = uiLanguage();
-    return listPlugins(language).find((item) => item.id === props.route.pluginId) ?? null;
+    return findPluginById(language, props.route.pluginId);
   });
 
   const state = signal<ListState>({ items: [], hasMore: false, loading: false, error: null, loaded: false });

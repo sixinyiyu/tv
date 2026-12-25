@@ -35,7 +35,7 @@ export function ChannelsPage(props: { onBack?: () => void }) {
   const source = computed(() => {
     const plugin = active();
     if (!plugin || missingSettings(plugin).length > 0) return null;
-    return { plugin, config: JSON.stringify(pluginConfigOf(plugin.id)) };
+    return { plugin, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)) };
   });
 
   const preview = resource(source, async (input, info) => {

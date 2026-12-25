@@ -3,14 +3,14 @@
 import { computed } from "nsh";
 import { Button, Empty, formFactor, Page } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
-import { listPlugins } from "../../core/plugins";
+import { findPluginById } from "../../core/plugins";
 import { nav, type CatalogPageRoute as Route } from "../../router";
 import { CatalogPageView } from "./CatalogPageView";
 
 export function CatalogPageRoute(props: { route: Route }) {
   const plugin = computed(() => {
     const language = uiLanguage();
-    return listPlugins(language).find((item) => item.id === props.route.pluginId) ?? null;
+    return findPluginById(language, props.route.pluginId);
   });
 
   return (

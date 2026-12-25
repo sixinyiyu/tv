@@ -157,7 +157,7 @@ export function HomePage() {
   const source = computed<HomeSource | null>(() => {
     const plugin = catalog();
     if (!plugin || missingSettings(plugin).length > 0) return null;
-    return { plugin, config: JSON.stringify(pluginConfigOf(plugin.id)) };
+    return { plugin, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)) };
   });
 
   const home = resource<HomeSource | null, Section[] | null>(source, async (input, info) => {

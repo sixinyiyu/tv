@@ -2,10 +2,10 @@
 // @id          maccms
 // @name        苹果 CMS
 // @name:en     Apple CMS
-// @version     8
+// @version     9
 // @api         2
-// @provides    source
-// @description 苹果 CMS 采集接口（V10 / V8，JSON / XML / 海洋 xmlsea，UTF-8 / GBK；兼容海洋、飞飞、马克斯、赞片、赤兔等 CMS 资源站）；每个资源站添加为一个播放源
+// @provides    source catalog
+// @description 苹果 CMS 采集接口（V10 / V8，JSON / XML / 海洋 xmlsea，UTF-8 / GBK；兼容海洋、飞飞、马克斯、赞片、赤兔等 CMS 资源站）；可作为播放源，也可导入的 TVBox 站点作为首页目录
 // @description:en The Apple CMS (MacCMS) collection API (V10 / V8, JSON / XML / Ocean xmlsea, UTF-8 / GBK; also Ocean, Feifei, Max, Zanpian, Chitu and other CMS sites); each site is added as a playback source
 // @hosts       *
 // @field       api url 接口地址
@@ -123,7 +123,10 @@ function parseJsonResponse(body) {
     throw failure("api", i18n.pick({ en: `The site returned an error: ${message}`, zh: `资源站返回错误：${message}` }), message);
   }
   const items = (Array.isArray(root.list) ? root.list : []).map(jsonVod).filter(Boolean);
-  return { page: integer(root.page) ?? 1, pageCount: integer(root.pagecount) ?? 1, items };
+  const classes = (Array.isArray(root.class) ? root.class : [])
+    .map((entry) => ({ id: text(entry?.type_id), title: text(entry?.type_name) }))
+    .filter((entry) => entry.id && entry.title);
+  return { page: integer(root.page) ?? 1, pageCount: integer(root.pagecount) ?? 1, items, classes };
 }
 
 function jsonVod(v) {
@@ -140,6 +143,8 @@ function jsonVod(v) {
     doubanId: text(v.vod_douban_id),
     actors: text(v.vod_actor),
     directors: text(v.vod_director),
+    rating: text(v.vod_score),
+    overview: text(v.vod_blurb) || text(v.vod_content),
     rawLines: urls ? { from: text(v.vod_play_from), urls } : null,
   });
 }
@@ -172,7 +177,7 @@ function parseXmlResponse(body, unrecognized) {
 function xmlVideo(node) {
   const fields = {
     id: null, title: null, poster: null, remarks: null, year: null, category: null,
-    aliases: null, doubanId: null, actors: null, directors: null,
+    aliases: null, doubanId: null, actors: null, directors: null, rating: null, overview: null,
   };
   /** @type {[string, string][] | null} */
   let dds = null;
@@ -200,8 +205,9 @@ function kindOf(category) {
   return null;
 }
 
-function vod({ id, title, poster, remarks, year, category, aliases, doubanId, actors, directors, rawLines }) {
+function vod({ id, title, poster, remarks, year, category, aliases, doubanId, actors, directors, rating, overview, rawLines }) {
   if (!id || !title) return null;
+  const score = Number(rating);
   const people = [directors, actors]
     .flatMap((raw) => splitNames(raw, PEOPLE_SEPARATOR))
     .filter((n) => !UNKNOWN_PERSON.test(n));
@@ -214,6 +220,8 @@ function vod({ id, title, poster, remarks, year, category, aliases, doubanId, ac
     kind: kindOf(category),
     aliases: splitNames(aliases, ALIAS_SEPARATOR),
     ids: doubanId && DOUBAN_ID_RE.test(doubanId) ? { douban: doubanId } : {},
+    rating: Number.isFinite(score) && score > 0 ? score : null,
+    overview: overview || null,
     people,
     rawLines,
   };
@@ -355,4 +363,141 @@ export const source = {
     const picked = pick(r.items, sid);
     return picked ? withLines(picked) : null;
   },
+};
+
+// ---------- Catalog (TVBox / MacCMS sites as a home source) ----------
+
+function categoryIcon(title) {
+  if (/动漫|动画/.test(title)) return "sparkles";
+  if (/综艺|晚会|真人秀/.test(title)) return "mic";
+  if (/纪录|记录/.test(title)) return "globe";
+  if (/剧|连续/.test(title)) return "tv";
+  return "film";
+}
+
+async function catalogClasses(api) {
+  const key = `classes ${api}`;
+  const cached = cache.get(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch {
+      cache.remove(key);
+    }
+  }
+  const response = await fetchApi(api, [["ac", "list"]]);
+  const classes = Array.isArray(response.classes) ? response.classes : [];
+  cache.set(key, JSON.stringify(classes), 600);
+  return classes;
+}
+
+function catalogMedia(v) {
+  return {
+    id: String(v.id),
+    kind: v.kind === "tv" ? "tv" : "movie",
+    title: v.title,
+    poster: v.poster || null,
+    year: v.year || null,
+    rating: v.rating ?? null,
+    subtitle: v.remarks || null,
+    overview: v.overview || null,
+  };
+}
+
+function listParams(id, page) {
+  const pg = String(Math.max(1, Number(page) || 1));
+  const value = String(id || "");
+  const match = /^type:?(\d+)$/i.exec(value);
+  if (match) return [["t", match[1]], ["pg", pg]];
+  return [["pg", pg]];
+}
+
+async function catalogHome() {
+  const api = base();
+  let classes = [];
+  try {
+    classes = await catalogClasses(api);
+  } catch (e) {
+    console.info(`macCMS catalog classes failed: ${e.message}`);
+  }
+  const rows = [
+    { id: "latest", title: i18n.pick({ en: "Latest", zh: "最近更新" }), layout: "posters", list: "latest" },
+  ];
+  for (const [index, entry] of classes.slice(0, 8).entries()) {
+    rows.push({
+      id: `type-${entry.id}`,
+      title: entry.title,
+      layout: "posters",
+      list: `type:${entry.id}`,
+    });
+  }
+  return rows;
+}
+
+async function catalogChannels() {
+  const api = base();
+  const channels = [
+    { id: "latest", title: i18n.pick({ en: "Latest", zh: "最近更新" }), icon: "film", order: 0, list: "latest" },
+  ];
+  try {
+    const classes = await catalogClasses(api);
+    for (const [index, entry] of classes.slice(0, 12).entries()) {
+      channels.push({
+        id: `type-${entry.id}`,
+        title: entry.title,
+        icon: categoryIcon(entry.title),
+        order: (index + 1) * 10,
+        list: `type:${entry.id}`,
+      });
+    }
+  } catch (e) {
+    console.info(`macCMS catalog channels failed: ${e.message}`);
+  }
+  return channels;
+}
+
+async function catalogList(id, page) {
+  const api = base();
+  const response = await vodList(api, listParams(id, page));
+  return {
+    items: response.items.map(catalogMedia).filter(Boolean),
+    hasMore: response.page < response.pageCount,
+  };
+}
+
+async function catalogSearch(keyword, page) {
+  const response = await source.search(keyword, page);
+  return {
+    items: response.items.map(catalogMedia).filter(Boolean),
+    hasMore: response.hasMore,
+  };
+}
+
+async function catalogDetail(id) {
+  const item = await source.detail(id);
+  if (!item) return null;
+  const media = catalogMedia(item);
+  return {
+    ...media,
+    aliases: item.aliases || [],
+    ids: item.ids || {},
+    backdrop: media.poster,
+    genres: [],
+    countries: [],
+    runtime: null,
+    episodeCount: null,
+    directors: [],
+    cast: [],
+    backdrops: media.poster ? [media.poster] : [],
+    sections: [],
+  };
+}
+
+/** @type {NTV.Catalog} */
+export const catalog = {
+  home: catalogHome,
+  channels: catalogChannels,
+  list: catalogList,
+  search: catalogSearch,
+  detail: catalogDetail,
 };

@@ -9,7 +9,7 @@ import { setPluginChannels } from "../core/prefs";
 export function ChannelsLoader() {
   const source = computed(() => {
     const plugin = homeCatalog(uiLanguage());
-    return plugin ? { id: plugin.id, config: JSON.stringify(pluginConfigOf(plugin.id)) } : null;
+    return plugin ? { id: plugin.id, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)) } : null;
   });
 
   const channels = resource(source, async (input, info) => {

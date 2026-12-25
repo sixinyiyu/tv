@@ -2,6 +2,7 @@ export {
   DEFAULT_HOME_CATALOG_ID,
   addRepository,
   catalogPlugins,
+  findPluginById,
   checkPluginSource,
   chooseHomeCatalog,
   createPluginRef,

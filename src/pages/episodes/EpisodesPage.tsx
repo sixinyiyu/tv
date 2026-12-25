@@ -17,7 +17,7 @@ import {
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { startPlayback, type PlayItem } from "../../core/playback/session";
-import { detailSource, listPlugins, loadMediaDetail, searchSource, type PluginInfo } from "../../core/plugins";
+import { detailSource, findPluginById, listPlugins, loadMediaDetail, searchSource, type PluginInfo } from "../../core/plugins";
 import { playbackSources, type PlaybackSourceRecord } from "../../core/sources";
 import { openSettingsSection } from "../../core/prefs";
 import { nav, type EpisodesRoute } from "../../router";
@@ -54,7 +54,7 @@ function normalizeTitle(title: string): string {
 export function EpisodesPage(props: { route: EpisodesRoute }) {
   const catalog = computed(() => {
     const language = uiLanguage();
-    return listPlugins(language).find((plugin) => plugin.id === props.route.pluginId) ?? null;
+    return findPluginById(language, props.route.pluginId);
   });
 
   const detail = resource(

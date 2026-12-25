@@ -118,14 +118,14 @@ jobs:
         run: npm test
         working-directory: plugin-sdk
         env:
-          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
+          NTV_ENGINE: ${{ github.workspace }}/target/debug/ntv-plugin
       - name: SDK tests (Bun)
         run: bun test
         working-directory: plugin-sdk
         env:
-          NTV_ENGINE: ${{ github.workspace }}/ext/ntv-native/target/debug/ntv-plugin
+          NTV_ENGINE: ${{ github.workspace }}/target/debug/ntv-plugin
       # The SDK as a user gets it: packed, installed outside the repository, with the engine coming
       # from its platform package instead of a cargo build
       - name: The packed SDK works outside the repository
-        run: node tools/packed-smoke.mjs "$GITHUB_WORKSPACE/ext/ntv-native/target/debug/ntv-plugin"
+        run: node tools/packed-smoke.mjs "$GITHUB_WORKSPACE/target/debug/ntv-plugin"
         working-directory: plugin-sdk

@@ -41,6 +41,10 @@ env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_RELEASE_LTO: "false"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"
+  # nsh package builds its Windows release runner with the generated `runner` profile
+  # (fat LTO + one codegen unit); speed that up as well, or it dominates the job.
+  CARGO_PROFILE_RUNNER_LTO: "false"
+  CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "8"
 
 jobs:
   verify:
@@ -401,6 +405,7 @@ jobs:
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           NSH_UPDATER_KEY: ${{ secrets.NSH_UPDATER_KEY }}
+          NSH_VERBOSE: "1"
         run: |
           node tools/release-windows.mjs --installer --skip-notices
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,10 +1,11 @@
-//! Global `media`: exposes [`crate::domain::naming::parse_name`] and [`crate::domain::naming::classify`]
-//! to storage plugins (WebDAV, cloud drives).
+//! Global `media`: exposes [`crate::domain::naming::parse_name`], [`crate::domain::naming::classify`]
+//! and [`crate::domain::parse_live_playlist`] to plugins (WebDAV, cloud drives, live sources).
 
 use rquickjs::{Atom, Coerced, Ctx, Function, Object, Type, Value as JsValue};
 
 use super::{js_error, plain_object};
 use crate::domain::naming::{ShelfEntry, classify, parse_name};
+use crate::domain::parse_live_playlist;
 use crate::i18n::tr;
 
 const MAX_ENTRIES: usize = 20_000;
@@ -13,11 +14,18 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
     let media = Object::new(ctx.clone())?;
     media.set("parseName", Function::new(ctx.clone(), parse)?)?;
     media.set("classify", Function::new(ctx.clone(), shelve)?)?;
+    media.set("parseLivePlaylist", Function::new(ctx.clone(), parse_live)?)?;
     ctx.globals().set("media", media)
 }
 
 fn parse<'js>(ctx: Ctx<'js>, name: Coerced<String>) -> rquickjs::Result<JsValue<'js>> {
     super::super::to_js(&ctx, &parse_name(&name.0))
+}
+
+fn parse_live<'js>(ctx: Ctx<'js>, text: Coerced<String>) -> rquickjs::Result<JsValue<'js>> {
+    let playlist =
+        parse_live_playlist(&text.0).map_err(|error| js_error(&ctx, error.to_string()))?;
+    super::super::to_js(&ctx, &playlist)
 }
 
 fn shelve<'js>(

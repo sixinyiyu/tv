@@ -3,6 +3,7 @@
 mod catalog_page;
 mod config;
 mod live;
+mod live_parser;
 mod login;
 mod media;
 pub mod naming;
@@ -16,6 +17,7 @@ mod theme;
 pub use catalog_page::{CatalogPage, Channel, PageAction, PageBenefit, PageChip, PageSort};
 pub use config::{ConfigField, ConfigOption, FieldKind};
 pub use live::{LiveChannel, LivePlaylist, LiveStream};
+pub use live_parser::parse_live_playlist;
 pub use login::{ConfigLevel, LoginKind, LoginPoll, LoginSpec, LoginStatus, QrLogin, QrMatrix};
 pub use media::{Media, MediaDetail, MediaKind, MediaPage, Person, Season};
 pub(crate) use plugin::is_windows_reserved_name;

@@ -243,5 +243,9 @@
   "host.pick_usage": {
     "en": "i18n.pick takes an object of texts by language ({ en, zh })",
     "zh": "i18n.pick 的参数应为按语言给出的文字对象（{ en, zh }）"
+  },
+  "host.live_playlist_too_large": {
+    "en": "The live playlist is too large (limit %{max} MB)",
+    "zh": "直播源内容过大（上限 %{max} MB）"
   }
 }

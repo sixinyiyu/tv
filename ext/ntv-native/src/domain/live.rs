@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::{media::clean, source::clean_headers};
 
 /// Maximum channels retained from one live source (protects the UI from malformed playlists).
-const MAX_LIVE_CHANNELS: usize = 5000;
+pub(crate) const MAX_LIVE_CHANNELS: usize = 5000;
 
 /// One playable stream (line) of a live channel.
 #[derive(Debug, Clone, Default, PartialEq, JsObject, Deserialize, Serialize)]

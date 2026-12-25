@@ -565,6 +565,8 @@ declare namespace NTV {
     parseName(name: string): ParsedName;
     /** Classifies one directory into films and subdirectories to descend into, with `folder` this directory's name (an empty string for the root). */
     classify(folder: string, entries: ShelfEntry[]): Shelf;
+    /** Parses M3U/M3U8 or IPTV txt (`#genre#`) playlist text with the host's dependency-free Rust parser; throws when no channels are found or the text is too large. */
+    parseLivePlaylist(text: string): LivePlaylist;
   }
 
   interface ParsedName {

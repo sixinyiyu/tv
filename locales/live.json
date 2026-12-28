@@ -179,5 +179,9 @@
   "live.next_channel": {
     "en": "Next channel",
     "zh": "下一个频道"
+  },
+  "live.switching": {
+    "en": "Switching…",
+    "zh": "正在切换…"
   }
 }

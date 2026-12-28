@@ -29,10 +29,6 @@ function sourceTypesText() {
   });
 }
 
-function hostnameOf(url) {
-  return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0] || null;
-}
-
 export const live = {
   async channels() {
     const url = (config.url ?? "").trim();
@@ -45,7 +41,7 @@ export const live = {
     }
     const playlist = media.parseLivePlaylist(String(response.body ?? ""));
     return {
-      title: playlist.title || hostnameOf(url),
+      title: playlist.title ?? null,
       channels: playlist.channels,
     };
   },

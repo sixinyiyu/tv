@@ -53,7 +53,7 @@ pub struct LiveChannel {
 }
 
 impl LiveChannel {
-    fn normalize(mut self) -> Option<Self> {
+    pub(crate) fn normalize(mut self) -> Option<Self> {
         self.name = clean(Some(self.name))?;
         self.group = clean(self.group.take());
         self.logo = clean(self.logo.take());

@@ -72,6 +72,10 @@ declare namespace NTV {
     /** The card's subtitle, such as "更新至12集". */
     subtitle?: string | null;
     overview?: string | null;
+    /** Short editorial labels shown on the card (for example `4K`, `高清`, `经典`). */
+    badges?: string[] | null;
+    /** Direct playback lines embedded in the catalog entry; leave empty to match configured sources. */
+    play?: Line[] | null;
   }
 
   /** A detail: the `Media` fields at the same level plus these. */
@@ -115,26 +119,47 @@ declare namespace NTV {
   }
 
   /** A section's arrangement. */
-  type SectionLayout = "hero" | "posters" | "backdrops" | "tiles" | "people" | "images" | "facts" | "text";
+  type SectionLayout =
+    | "hero"
+    | "posters"
+    | "backdrops"
+    | "row1"
+    | "row2"
+    | "row3"
+    | "row4"
+    | "list"
+    | "tiles"
+    | "people"
+    | "images"
+    | "facts"
+    | "text"
+    | "live";
 
   /** A built-in section of the detail page (reserved ids, only `title` being read). */
   type BuiltinSection = "overview" | "people" | "stills" | "related";
 
   /**
    * One section of the home page or of a detail page's body. The items of `items` follow the arrangement:
-   * `hero` / `posters` / `backdrops` take `Media`, `tiles` a `Tile`, `people` a `Person`,
-   * `images` an image URL and `facts` a `Fact`, while `text` uses the `text` field.
+   * `hero` / `posters` / `backdrops` / `row1` / `row2` / `row3` / `row4` / `list` take `Media`, `live` takes
+   * `LiveChannel`, `tiles` a `Tile`, `people` a `Person`, `images` an image URL and `facts` a `Fact`,
+   * while `text` uses the `text` field.
    */
   interface Section {
     /** Unique within one page; a detail page uses `BuiltinSection` to reference a built-in section. */
     id: Loose<BuiltinSection> | number;
     /** Required (a built-in section may leave it out and take the default title). */
     title?: string | null;
+    /** Optional subtitle shown under the title. */
+    subtitle?: string | null;
     /** `posters` when absent or unrecognized. */
     layout?: Loose<SectionLayout> | null;
-    items?: Array<Media | Tile | Person | Fact | string> | null;
+    items?: Array<Media | LiveChannel | Tile | Person | Fact | string> | null;
     /** The ranking id of a media arrangement: the host calls `list(id, 1)` on demand and offers "查看全部". */
     list?: Id | null;
+    /** Shows rank numbers before media cards (for ranked lists). */
+    ranked?: boolean | null;
+    /** Number of columns for a `live` grid (1 to 4). */
+    columns?: number | null;
     /** The text of a `text` arrangement (5000 characters at most). */
     text?: string | null;
   }

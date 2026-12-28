@@ -175,7 +175,7 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
     notice.set(null);
     preview.set(null);
     try {
-      const playlist = await fetchLivePlaylist(plugin, config);
+      const playlist = await fetchLivePlaylist(plugin, config, undefined, { force: true });
       preview.set({
         plugin,
         config,
@@ -223,7 +223,7 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
   async function checkSource(record: LiveSourceRecord) {
     checking.set(record.id);
     try {
-      const playlist = await fetchLiveSourcePlaylist(record, uiLanguage());
+      const playlist = await fetchLiveSourcePlaylist(record, uiLanguage(), undefined, { force: true, allowStale: false });
       statuses.update((map) => ({
         ...map,
         [record.id]: {

@@ -28,14 +28,10 @@ function playlistUrl(): string {
   return url;
 }
 
-function hostnameOf(url: string): string | null {
-  return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0] || null;
-}
-
 export const live: NTV.Live = {
   async channels() {
     const url = playlistUrl();
     const playlist = media.parseLivePlaylist(await http.get(url));
-    return { title: playlist.title || hostnameOf(url), channels: playlist.channels };
+    return { title: playlist.title ?? null, channels: playlist.channels };
   },
 };

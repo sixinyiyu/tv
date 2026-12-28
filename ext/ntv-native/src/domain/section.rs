@@ -12,6 +12,7 @@ use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::live::LiveChannel;
 use super::media::{Media, Person, clean, lenient};
 
 const MAX_SECTIONS: usize = 40;
@@ -26,11 +27,17 @@ pub enum SectionLayout {
     #[default]
     Posters,
     Backdrops,
+    Row1,
+    Row2,
+    Row3,
+    Row4,
+    List,
     Tiles,
     People,
     Images,
     Facts,
     Text,
+    Live,
 }
 
 impl SectionLayout {
@@ -38,11 +45,17 @@ impl SectionLayout {
         match value.map(str::trim) {
             Some("hero") => Self::Hero,
             Some("backdrops") => Self::Backdrops,
+            Some("row1") | Some("row-1") => Self::Row1,
+            Some("row2") | Some("row-2") => Self::Row2,
+            Some("row3") | Some("row-3") => Self::Row3,
+            Some("row4") | Some("row-4") => Self::Row4,
+            Some("list") => Self::List,
             Some("tiles") => Self::Tiles,
             Some("people") => Self::People,
             Some("images") => Self::Images,
             Some("facts") => Self::Facts,
             Some("text") => Self::Text,
+            Some("live") => Self::Live,
             _ => Self::Posters,
         }
     }
@@ -109,10 +122,19 @@ pub struct Fact {
 pub struct Section {
     pub id: String,
     pub title: String,
+    #[serde(default)]
+    pub subtitle: Option<String>,
     pub layout: SectionLayout,
     pub builtin: Option<BuiltinSection>,
     pub list: Option<String>,
+    #[serde(default)]
+    pub ranked: bool,
+    /// Number of columns for a `live` grid (1 to 4); absent keeps the host default.
+    #[serde(default)]
+    pub columns: Option<u32>,
     pub media: Vec<Media>,
+    #[serde(default)]
+    pub live: Vec<LiveChannel>,
     pub tiles: Vec<Tile>,
     pub people: Vec<Person>,
     pub images: Vec<String>,
@@ -135,6 +157,8 @@ struct RawSection {
     #[serde(default)]
     title: Option<String>,
     #[serde(default)]
+    subtitle: Option<String>,
+    #[serde(default)]
     layout: Option<String>,
     #[serde(default)]
     items: Vec<Value>,
@@ -142,6 +166,10 @@ struct RawSection {
     list: Option<String>,
     #[serde(default)]
     text: Option<String>,
+    #[serde(default)]
+    ranked: bool,
+    #[serde(default)]
+    columns: Option<u32>,
 }
 
 /// Normalizes plugin sections, dropping invalid or duplicate-id entries up to [`MAX_SECTIONS`].
@@ -179,15 +207,29 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
     let mut s = Section {
         id,
         title,
+        subtitle: clean(raw.subtitle),
         layout,
+        ranked: raw.ranked,
+        columns: raw.columns.map(|value| value.clamp(1, 4)),
         ..Section::default()
     };
     let items = raw.items.into_iter().take(MAX_ITEMS);
     let non_empty = match layout {
-        SectionLayout::Hero | SectionLayout::Posters | SectionLayout::Backdrops => {
+        SectionLayout::Hero
+        | SectionLayout::Posters
+        | SectionLayout::Backdrops
+        | SectionLayout::Row1
+        | SectionLayout::Row2
+        | SectionLayout::Row3
+        | SectionLayout::Row4
+        | SectionLayout::List => {
             s.list = clean(raw.list);
             s.media = parsed(items, Media::normalize);
             s.list.is_some() || !s.media.is_empty()
+        }
+        SectionLayout::Live => {
+            s.live = parsed(items, LiveChannel::normalize);
+            !s.live.is_empty()
         }
         SectionLayout::Tiles => {
             s.tiles = parsed(items, |t: Tile| {
@@ -364,6 +406,58 @@ mod tests {
             .map(|s| s.id)
             .collect();
         assert_eq!(ids, ["overview", "people", "stills", "related"]);
+    }
+
+    #[test]
+    fn curated_layouts_keep_subtitle_rank_and_live_channels() {
+        let s = run(
+            json!([
+                {
+                    "id": "top",
+                    "title": "年度榜单",
+                    "subtitle": "编辑精选",
+                    "layout": "row-3",
+                    "ranked": true,
+                    "items": [{
+                        "id": "m",
+                        "kind": "movie",
+                        "title": "片",
+                        "badges": ["4K", " 经典 ", ""],
+                        "play": [{
+                            "name": "线路1",
+                            "episodes": [{ "name": "正片", "url": "https://e/a.m3u8" }]
+                        }]
+                    }]
+                },
+                {
+                    "id": "live",
+                    "title": "直播",
+                    "layout": "live",
+                    "columns": 9,
+                    "items": [{
+                        "name": "CCTV-1",
+                        "group": "央视",
+                        "streams": [{ "url": "https://e/live.m3u8" }]
+                    }]
+                }
+            ]),
+            Page::Home,
+        );
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].layout, SectionLayout::Row3);
+        assert_eq!(s[0].subtitle.as_deref(), Some("编辑精选"));
+        assert!(s[0].ranked);
+        let media = &s[0].media[0];
+        assert_eq!(
+            media.badges.as_deref(),
+            Some(&["4K".to_owned(), "经典".to_owned()][..])
+        );
+        assert_eq!(media.play.as_ref().map(Vec::len), Some(1));
+        assert!(media.play.as_ref().unwrap()[0].playable);
+        assert_eq!(s[1].layout, SectionLayout::Live);
+        assert_eq!(s[1].columns, Some(4));
+        assert_eq!(s[1].live.len(), 1);
+        assert_eq!(s[1].live[0].name, "CCTV-1");
     }
 
     #[test]

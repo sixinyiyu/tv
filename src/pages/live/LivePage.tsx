@@ -15,7 +15,6 @@ import {
   formFactor,
   GAP,
   gutterX,
-  Icon,
   IconButton,
   Pressable,
   Spinner,
@@ -40,6 +39,7 @@ import { mainRouteIsTop, rootStack } from "../../router";
 /** One channel row in the channel browser. */
 function ChannelRow(props: {
   channel: LiveChannel;
+  number?: number;
   active: boolean;
   onPress: () => void;
 }) {
@@ -50,14 +50,34 @@ function ChannelRow(props: {
       class={`rounded-xl px-3 py-2 ${props.active ? "bg-primary/15" : ""}`}
     >
       <View class="flex-row items-center gap-3">
-        <View class="size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary">
-          <If when={props.channel.logo ?? null} else={<Text class="text-[10px] font-bold text-muted-foreground">{props.channel.name.slice(0, 1)}</Text>}>
+        <If when={props.number}>
+          {(number) => (
+            <Text class="w-8 text-right text-[11px] font-semibold text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+              {String(number()).padStart(3, "0")}
+            </Text>
+          )}
+        </If>
+        <View
+          class={`size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
+            props.active ? "bg-primary/15 ring-1 ring-primary/40" : "bg-secondary"
+          }`}
+        >
+          <If
+            when={props.channel.logo ?? null}
+            else={
+              <Text
+                class={`text-[10px] font-bold ${props.active ? "text-highlight" : "text-muted-foreground"}`}
+              >
+                {props.channel.name.slice(0, 2)}
+              </Text>
+            }
+          >
             {(logo) => <AppImage src={logo()} style={{ objectFit: "cover" }} class="size-8" />}
           </If>
         </View>
         <View class="min-w-0 flex-1 flex-col">
           <Text
-            class={`text-[15px] ${props.active ? "font-bold text-foreground" : "font-medium text-foreground"} line-clamp-1`}
+            class={`text-[15px] ${props.active ? "font-bold text-highlight" : "font-medium text-foreground"} line-clamp-1`}
           >
             {props.channel.name}
           </Text>
@@ -68,7 +88,7 @@ function ChannelRow(props: {
           </If>
         </View>
         <If when={props.active}>
-          <Icon name="play" size="sm" tone="highlight" />
+          <View class="size-2 shrink-0 rounded-full bg-primary" />
         </If>
       </View>
     </Pressable>
@@ -115,6 +135,26 @@ export function LivePage() {
   const playerError = signal<string | null>(null);
   const background = signal(false);
   const wasPlaying = signal(true);
+  const pendingKey = signal<string | null>(null);
+  const osd = signal<{ name: string; group: string; number: number; pending: boolean } | null>(null);
+  let zapTimer: ReturnType<typeof setTimeout> | null = null;
+  let osdTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearZapTimer = () => {
+    if (zapTimer !== null) {
+      clearTimeout(zapTimer);
+      zapTimer = null;
+    }
+  };
+  const clearOsdTimer = () => {
+    if (osdTimer !== null) {
+      clearTimeout(osdTimer);
+      osdTimer = null;
+    }
+  };
+  effect(() => () => {
+    clearZapTimer();
+    clearOsdTimer();
+  });
   effect(() => {
     const state = lifecycle();
     if (state === "background") {
@@ -142,12 +182,17 @@ export function LivePage() {
   });
   const playlist = resource(playlistKey, async (input, info) => {
     if (!input) return null;
-    const sourceId = input.slice(0, input.lastIndexOf(":"));
+    const cut = input.lastIndexOf(":");
+    const sourceId = input.slice(0, cut);
+    const force = Number(input.slice(cut + 1)) > 0;
     const source = findLiveSource(sourceId);
     if (!source) return null;
     const plugin = livePluginOf(source, uiLanguage());
     if (!plugin) throw new Error(t("live.plugin_missing"));
-    return { sourceId: source.id, playlist: await fetchLivePlaylist(plugin, source.config, info.signal) };
+    return {
+      sourceId: source.id,
+      playlist: await fetchLivePlaylist(plugin, source.config, info.signal, { force }),
+    };
   });
   const loaded = computed<LivePlaylist | null>(() => {
     const value = playlist();
@@ -167,6 +212,35 @@ export function LivePage() {
       return !keyword || channel.name.toLowerCase().includes(keyword);
     }),
   );
+  const pending = computed(() => {
+    const key = pendingKey();
+    return key ? channels().find((channel) => liveChannelKey(channel) === key) ?? null : null;
+  });
+  const channelNumber = (channel: LiveChannel | null): number => {
+    if (!channel) return 0;
+    const key = liveChannelKey(channel);
+    const index = channels().findIndex((item) => liveChannelKey(item) === key);
+    return index >= 0 ? index + 1 : 0;
+  };
+  const showOsd = (channel: LiveChannel, isPending: boolean) => {
+    osd.set({
+      name: channel.name,
+      group: channel.group ?? "",
+      number: channelNumber(channel),
+      pending: isPending,
+    });
+    clearOsdTimer();
+    if (!isPending) {
+      osdTimer = setTimeout(() => {
+        osdTimer = null;
+        osd.set(null);
+      }, 1600);
+    }
+  };
+  const clearPending = () => {
+    clearZapTimer();
+    pendingKey.set(null);
+  };
   const current = computed(() => {
     const picked = liveSelection().channel;
     return filtered().find((channel) => liveChannelKey(channel) === picked) ?? filtered()[0] ?? null;
@@ -202,25 +276,40 @@ export function LivePage() {
     buffering.set(true);
     playerError.set(null);
   };
+  const clearPendingState = () => {
+    clearPending();
+    clearOsdTimer();
+    osd.set(null);
+  };
+  const commitChannel = (channel: LiveChannel) => {
+    clearZapTimer();
+    pendingKey.set(null);
+    setLiveSelection({ channel: liveChannelKey(channel), line: 0 });
+    resetPlayback();
+    showOsd(channel, false);
+  };
   const chooseSource = (id: string) => {
+    clearPendingState();
     setLiveSelection({ sourceId: id, group: "", channel: "", line: 0 });
     query.set("");
     resetPlayback();
   };
   const chooseGroup = (group: string) => {
+    clearPendingState();
     setLiveSelection({ group, channel: "", line: 0 });
     query.set("");
     resetPlayback();
   };
   const chooseChannel = (channel: LiveChannel) => {
-    setLiveSelection({ channel: liveChannelKey(channel), line: 0 });
-    resetPlayback();
+    commitChannel(channel);
   };
   const chooseLine = (index: number) => {
+    clearPendingState();
     setLiveSelection({ line: index });
     resetPlayback();
   };
   const reload = () => {
+    clearPendingState();
     setLiveSelection({ channel: "", line: 0 });
     resetPlayback();
     refresh.update((value) => value + 1);
@@ -228,9 +317,20 @@ export function LivePage() {
   const stepChannel = (offset: number) => {
     const list = filtered();
     if (list.length === 0) return;
-    const index = Math.max(0, list.findIndex((channel) => liveChannelKey(channel) === liveChannelKey(current() ?? list[0]!)));
+    const base = pending() ?? current() ?? list[0]!;
+    const baseKey = liveChannelKey(base);
+    const index = Math.max(0, list.findIndex((channel) => liveChannelKey(channel) === baseKey));
     const next = list[(index + offset + list.length) % list.length];
-    if (next) chooseChannel(next);
+    if (!next) return;
+    pendingKey.set(liveChannelKey(next));
+    showOsd(next, true);
+    clearZapTimer();
+    zapTimer = setTimeout(() => {
+      zapTimer = null;
+      const target = pending();
+      pendingKey.set(null);
+      if (target) commitChannel(target);
+    }, 600);
   };
 
   const groupLabel = (group: string) => group || t("live.ungrouped");
@@ -273,6 +373,7 @@ export function LivePage() {
       {(channel) => (
         <ChannelRow
           channel={channel()}
+          number={channelNumber(channel())}
           active={current() !== null && liveChannelKey(current()!) === liveChannelKey(channel())}
           onPress={() => chooseChannel(channel())}
         />
@@ -315,6 +416,21 @@ export function LivePage() {
               class="flex-1"
             />
           </If>
+        </If>
+        <If when={osd()}>
+          {(info) => (
+            <View class="absolute inset-x-0 top-4 items-center" style={{ pointerEvents: "none" }}>
+              <View class="rounded-xl border border-foreground/10 bg-scrim/80 px-4 py-2 items-center">
+                <Text class="text-[24px] font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                  {String(info().number).padStart(3, "0")}
+                </Text>
+                <Text class="text-[15px] font-semibold text-foreground line-clamp-1">{info().name}</Text>
+                <Text class="text-[11px] text-muted-foreground">
+                  {[info().group, info().pending ? t("live.switching") : ""].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
+          )}
         </If>
       </View>
 
@@ -369,8 +485,8 @@ export function LivePage() {
         <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
         <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
           <Text class="text-[27px] font-bold text-foreground">{t("live.title")}</Text>
-          <If when={loaded()?.title ?? selectedSource()?.name ?? null}>
-            {(title) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{title()}</Text>}
+          <If when={sources().length > 1 ? selectedSource()?.name ?? null : null}>
+            {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
           </If>
         </View>
         <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />

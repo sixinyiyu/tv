@@ -6,10 +6,13 @@ use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::section::Section;
+use super::source::PlayLine;
 
 pub(super) const MAX_ALIASES: usize = 20;
 const MAX_IDS: usize = 10;
 const MAX_SEASONS: usize = 100;
+const MAX_BADGES: usize = 6;
+const MAX_PLAY_LINES: usize = 10;
 
 /// Media kind: movie or TV series (including variety/animation).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum, Serialize)]
@@ -55,6 +58,12 @@ pub struct Media {
     pub subtitle: Option<String>,
     #[serde(default)]
     pub overview: Option<String>,
+    /// Short editorial labels shown on the card (for example `4K`, `高清`, `经典`).
+    #[serde(default, deserialize_with = "lenient::opt_strings")]
+    pub badges: Option<Vec<String>>,
+    /// Direct playback lines embedded in the catalog entry; empty when playback sources are matched.
+    #[serde(default, deserialize_with = "lenient::opt_list")]
+    pub play: Option<Vec<PlayLine>>,
 }
 
 impl Media {
@@ -76,6 +85,23 @@ impl Media {
             self.original_title = None;
         }
         self.rating = self.rating.filter(|r| *r > 0.0 && *r <= 10.0);
+        self.badges = self.badges.take().map(|badges| {
+            badges
+                .into_iter()
+                .filter_map(|badge| clean(Some(badge)))
+                .take(MAX_BADGES)
+                .collect::<Vec<_>>()
+        });
+        self.badges = self.badges.filter(|badges| !badges.is_empty());
+        self.play = self.play.take().map(|lines| {
+            lines
+                .into_iter()
+                .enumerate()
+                .filter_map(|(index, line)| line.normalize(index))
+                .take(MAX_PLAY_LINES)
+                .collect::<Vec<_>>()
+        });
+        self.play = self.play.filter(|lines| !lines.is_empty());
         Some(self)
     }
 }
@@ -295,6 +321,28 @@ pub(crate) mod lenient {
         Ok(match Value::deserialize(d)? {
             Value::Array(items) => items.into_iter().filter_map(scalar).collect(),
             other => scalar(other).into_iter().collect(),
+        })
+    }
+
+    pub fn opt_strings<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
+        Ok(match Value::deserialize(d)? {
+            Value::Null => None,
+            Value::Array(items) => Some(items.into_iter().filter_map(scalar).collect()),
+            other => scalar(other).map(|value| vec![value]),
+        })
+    }
+
+    pub fn opt_list<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+        d: D,
+    ) -> Result<Option<Vec<T>>, D::Error> {
+        Ok(match Value::deserialize(d)? {
+            Value::Array(items) => Some(
+                items
+                    .into_iter()
+                    .filter_map(|v| serde_json::from_value(v).ok())
+                    .collect(),
+            ),
+            _ => None,
         })
     }
 

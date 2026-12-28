@@ -89,6 +89,7 @@ export function PlayerPage() {
         renewable: currentItem.resolve,
         expiresAt: resolved?.expiresAt ?? null,
         subtitles,
+        live: currentItem.live ?? false,
       };
       const history = untracked(() => findHistory(`${current.pluginId}:${current.mediaId}`));
       const resumeAt = resumePosition(history, currentItem.episodeName);

@@ -17,6 +17,8 @@ export interface PlayItem {
   connections: number;
   subtitles: Subtitle[];
   headers?: Record<string, string>;
+  /** Marks a live stream (disables seek/VOD controls). */
+  live?: boolean;
 }
 
 export interface PlaybackSession {

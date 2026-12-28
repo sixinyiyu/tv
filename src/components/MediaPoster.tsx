@@ -35,12 +35,13 @@ export function mediaMeta(media: Media): string {
   return parts.join(" · ");
 }
 
-export function MediaPoster(props: { media: Media }) {
+export function MediaPoster(props: { media: Media; rank?: number }) {
   const size = () => posterSize();
+  const badge = () => props.media.badges?.[0] ?? null;
   return (
     <View class="shrink-0" style={{ width: size().w }}>
       <View
-        class="overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
+        class="relative overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
         style={{ width: size().w, height: size().h }}
       >
         <If when={props.media.poster ?? null} else={<Icon name="film" size="lg" tone="muted" />}>
@@ -51,6 +52,20 @@ export function MediaPoster(props: { media: Media }) {
               class="w-full h-full"
               accessibilityLabel={props.media.title}
             />
+          )}
+        </If>
+        <If when={props.rank ?? null}>
+          {(rank) => (
+            <View class="absolute top-1 left-1 rounded-md bg-scrim/80 px-1.5 py-0.5">
+              <Text class="text-[12px] font-bold text-foreground">{rank()}</Text>
+            </View>
+          )}
+        </If>
+        <If when={badge()}>
+          {(label) => (
+            <View class="absolute top-1 right-1 rounded-md bg-primary/85 px-1.5 py-0.5">
+              <Text class="text-[10px] font-bold text-primary-foreground">{label()}</Text>
+            </View>
           )}
         </If>
       </View>

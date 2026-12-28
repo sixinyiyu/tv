@@ -135,7 +135,7 @@ pub struct PlayLine {
 }
 
 impl PlayLine {
-    fn normalize(mut self, index: usize) -> Option<Self> {
+    pub(crate) fn normalize(mut self, index: usize) -> Option<Self> {
         self.episodes = std::mem::take(&mut self.episodes)
             .into_iter()
             .filter(|e| !e.url.trim().is_empty())

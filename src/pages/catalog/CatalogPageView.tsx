@@ -3,7 +3,7 @@
 // - template "campaign": banner + countdown + benefits + actions + sections + rules text
 import { computed, effect, openUrl, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
-import type { CatalogPage } from "ntv-native";
+import type { CatalogPage, LiveChannel, Media } from "ntv-native";
 import { SectionBlock } from "../../components/SectionBlock";
 import {
   Badge,
@@ -23,6 +23,7 @@ import {
 import { t } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { loadCatalogPage, type PluginInfo } from "../../core/plugins";
+import { playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { nav } from "../../router";
 
 export interface CatalogPageViewProps {
@@ -85,7 +86,13 @@ export function CatalogPageView(props: CatalogPageViewProps) {
   const current = (): CatalogPage => page()!;
 
   const openList = (listId: string, title: string) => nav.openCatalogList(props.plugin.id, listId, title);
-  const openMedia = (media: { id: string; title: string }) => nav.openDetail(props.plugin.id, media.id, media.title);
+  const openMedia = (media: Media) => nav.openDetail(props.plugin.id, media.id, media.title);
+  const playMedia = (media: Media) => {
+    if (!playMediaDirect(props.plugin.id, media)) openMedia(media);
+  };
+  const playLive = (channel: LiveChannel) => {
+    playLiveChannel(props.plugin.id, channel);
+  };
   const openPage = (pageId: string, title: string) => nav.openCatalogPage(props.plugin.id, pageId, title);
 
   const activeChip = () => chip() || current().chips.find((item) => item.default)?.id || current().chips[0]?.id || "";
@@ -250,6 +257,8 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                       plugin={props.plugin}
                       onOpenList={openList}
                       onOpenMedia={openMedia}
+                      onPlayMedia={playMedia}
+                      onPlayLive={playLive}
                       onOpenPage={openPage}
                     />
                   )}

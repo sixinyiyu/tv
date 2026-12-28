@@ -12,8 +12,15 @@ export function sectionHasContent(section: Section): boolean {
     case "hero":
     case "posters":
     case "backdrops":
+    case "row1":
+    case "row2":
+    case "row3":
+    case "row4":
+    case "list":
       // A row may carry only a `list` id; HomePage lazy-loads its first page with Catalog.list().
       return section.media.length > 0 || !!section.list;
+    case "live":
+      return section.live.length > 0;
     case "tiles":
       return section.tiles.length > 0;
     case "people":

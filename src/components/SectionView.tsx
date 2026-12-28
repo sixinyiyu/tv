@@ -1,7 +1,7 @@
 // Renders one normalized catalog `Section` with the layout its plugin chose. Sizes follow the active form
 // factor (TV 10-foot, desktop, tablet, phone); cards are Pressable so the TV remote can focus them.
 import { Scroll, signal, Text, View } from "nsh";
-import type { Fact, Media, Person, Section, Tile } from "ntv-native";
+import type { Fact, LiveChannel, Media, Person, Section, Tile } from "ntv-native";
 import { t } from "../core/i18n";
 import { AppImage } from "./AppImage";
 import { MediaPoster, mediaMeta } from "./MediaPoster";
@@ -9,6 +9,7 @@ import {
   Card,
   formFactor,
   GAP,
+  gutterX,
   Icon,
   ICON_NAMES,
   type IconName,
@@ -21,6 +22,10 @@ export interface SectionViewProps {
   onOpenList?: (listId: string, title: string) => void;
   /** Opens a media detail page; preferred over opening the section's list when set. */
   onOpenMedia?: (media: Media) => void;
+  /** Plays media that carries direct playback lines (`Media.play`). */
+  onPlayMedia?: (media: Media) => void;
+  /** Plays a live channel from a `live` section. */
+  onPlayLive?: (channel: LiveChannel) => void;
   /** Opens a declarative catalog page (`Tile.page`, e.g. a topic or campaign page). */
   onOpenPage?: (pageId: string, title: string) => void;
 }
@@ -104,16 +109,20 @@ function HeroBanner(props: {
   section: Section;
   onOpenList?: (listId: string, title: string) => void;
   onOpenMedia?: (media: Media) => void;
+  onPlayMedia?: (media: Media) => void;
 }) {
   const slide = signal(0);
   const total = () => props.section.media.length;
   const active = () => Math.min(Math.max(0, slide()), Math.max(0, total() - 1));
   const media = () => props.section.media[active()] ?? null;
   const copy = () => props.section.title;
-  const openable = () => media() !== null && (!!props.onOpenMedia || (!!props.section.list && !!props.onOpenList));
+  const openable = () =>
+    media() !== null &&
+    (!!props.onOpenMedia || (!!props.onPlayMedia && (media()?.play?.length ?? 0) > 0) || (!!props.section.list && !!props.onOpenList));
   const open = () => {
     const first = media();
-    if (first && props.onOpenMedia) props.onOpenMedia(first);
+    if (first && (first.play?.length ?? 0) > 0 && props.onPlayMedia) props.onPlayMedia(first);
+    else if (first && props.onOpenMedia) props.onOpenMedia(first);
     else if (props.section.list) props.onOpenList?.(props.section.list, props.section.title);
   };
 
@@ -205,7 +214,7 @@ function HeroBanner(props: {
 function PosterRow(props: { media: Media[]; onPress?: (media: Media) => void }) {
   return (
     <Scroll horizontal class="w-full" scrollbar={false}>
-      <View class={`flex-row ${GAP.element} px-1 py-1`}>
+      <View class={`flex-row ${GAP.element} py-1`}>
         <Each of={props.media} key={(item) => item.id}>
           {(item) =>
             props.onPress ? (
@@ -262,7 +271,7 @@ function BackdropCard(props: { media: Media; onPress?: () => void }) {
 function BackdropRow(props: { media: Media[]; onPress?: (media: Media) => void }) {
   return (
     <Scroll horizontal class="w-full" scrollbar={false}>
-      <View class={`flex-row ${GAP.element} px-1 py-1`}>
+      <View class={`flex-row ${GAP.element} py-1`}>
         <Each of={props.media} key={(item) => item.id}>
           {(item) => <BackdropCard media={item()} onPress={props.onPress ? () => props.onPress?.(item()) : undefined} />}
         </Each>
@@ -318,7 +327,7 @@ function ImagesRow(props: { images: string[] }) {
   const size = () => imageSize();
   return (
     <Scroll horizontal class="w-full" scrollbar={false}>
-      <View class={`flex-row ${GAP.element} px-1 py-1`}>
+      <View class={`flex-row ${GAP.element} py-1`}>
         <Each of={props.images} key="index">
           {(src) => (
             <View
@@ -351,13 +360,103 @@ function FactsList(props: { facts: Fact[] }) {
   );
 }
 
-function HeaderRow(props: { title: string; listId: string | null; onOpenList?: (listId: string, title: string) => void }) {
+
+function chunkRows<T>(items: T[], cols: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
+  return rows;
+}
+
+/** Fixed-column poster grid used by the `row-1`..`row-4` and `list` layouts. */
+function MediaGrid(props: { media: Media[]; cols: number; ranked?: boolean; onPress?: (media: Media) => void }) {
+  const rows = () => chunkRows(props.media, props.cols);
+  return (
+    <View class={`flex-col ${GAP.element}`}>
+      <Each of={rows()} key="index">
+        {(row, rowIndex) => (
+          <View class={`flex-row items-start ${GAP.element}`}>
+            <Each of={row()} key={(item) => item.id}>
+              {(item, index) => {
+                const offset = () => rowIndex() * props.cols + index();
+                const body = (
+                  <MediaPoster media={item()} rank={props.ranked ? offset() + 1 : undefined} />
+                );
+                return props.onPress ? (
+                  <Pressable onPress={() => props.onPress?.(item())} accessibilityLabel={item().title} class="rounded-(--radius)">
+                    {body}
+                  </Pressable>
+                ) : (
+                  body
+                );
+              }}
+            </Each>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function LiveCard(props: { channel: LiveChannel; onPress?: () => void }) {
+  const body = (
+    <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary p-3">
+      <View class="size-11 overflow-hidden items-center justify-center rounded-full bg-background">
+        <If when={props.channel.logo ?? null} else={<Icon name="globe" size="md" tone="muted" />}>
+          {(src) => (
+            <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.channel.name} />
+          )}
+        </If>
+      </View>
+      <View class="min-w-0 flex-1 flex-col">
+        <Text class="text-[14px] font-semibold text-foreground line-clamp-1">{props.channel.name}</Text>
+        <If when={props.channel.group ?? null}>
+          {(group) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{group()}</Text>}
+        </If>
+      </View>
+    </View>
+  );
+  return props.onPress ? (
+    <Pressable onPress={props.onPress} accessibilityLabel={props.channel.name} class="rounded-(--radius)">
+      {body}
+    </Pressable>
+  ) : (
+    body
+  );
+}
+
+function LiveGrid(props: { channels: LiveChannel[]; cols: number; onPress?: (channel: LiveChannel) => void }) {
+  const rows = () => chunkRows(props.channels, props.cols);
+  return (
+    <View class={`flex-col ${GAP.element}`}>
+      <Each of={rows()} key="index">
+        {(row) => (
+          <View class={`flex-row items-stretch ${GAP.element}`}>
+            <Each of={row()} key={(channel) => `${channel.group ?? ""}:${channel.name}`}>
+              {(channel) => (
+                <View class="flex-1 min-w-0">
+                  <LiveCard channel={channel()} onPress={props.onPress ? () => props.onPress?.(channel()) : undefined} />
+                </View>
+              )}
+            </Each>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function HeaderRow(props: { title: string; subtitle?: string | null; listId: string | null; onOpenList?: (listId: string, title: string) => void }) {
   const openable = () => !!props.listId && !!props.onOpenList;
   return (
-    <View class="flex-row items-center justify-between px-1">
-      <Text class="font-bold text-foreground line-clamp-1" style={{ fontSize: rowTitleSize() }}>
-        {props.title}
-      </Text>
+    <View class="flex-row items-center justify-between">
+      <View class="min-w-0 flex-1 flex-col">
+        <Text class="font-bold text-foreground line-clamp-1" style={{ fontSize: rowTitleSize() }}>
+          {props.title}
+        </Text>
+        <If when={props.subtitle ?? null}>
+          {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
+        </If>
+      </View>
       <If when={openable()}>
         <Pressable
           onPress={() => props.onOpenList?.(props.listId ?? "", props.title)}
@@ -376,15 +475,40 @@ export function SectionView(props: SectionViewProps) {
   };
   const openable = () => !!props.section.list && !!props.onOpenList;
   const openItem = (media: Media) => {
-    if (props.onOpenMedia) props.onOpenMedia(media);
+    if ((media.play?.length ?? 0) > 0 && props.onPlayMedia) props.onPlayMedia(media);
+    else if (props.onOpenMedia) props.onOpenMedia(media);
     else openSection();
   };
-  const rowPress = () => (props.onOpenMedia || openable() ? openItem : undefined);
+  const rowPress = () =>
+    props.onOpenMedia || props.onPlayMedia || openable() ? openItem : undefined;
+  const gridCols = () => {
+    switch (props.section.layout) {
+      case "row2":
+        return 2;
+      case "row3":
+        return 3;
+      case "row4":
+        return 4;
+      default:
+        return 1;
+    }
+  };
+  const gridLayout = () =>
+    props.section.layout === "row1" ||
+    props.section.layout === "row2" ||
+    props.section.layout === "row3" ||
+    props.section.layout === "row4" ||
+    props.section.layout === "list";
 
   return (
-    <View class={`flex-col ${GAP.element}`}>
+    <View class={`flex-col ${GAP.element} ${gutterX()}`}>
       <If when={props.section.layout !== "hero" && props.section.title.trim().length > 0}>
-        <HeaderRow title={props.section.title} listId={props.section.list ?? null} onOpenList={props.onOpenList} />
+        <HeaderRow
+          title={props.section.title}
+          subtitle={props.section.subtitle ?? null}
+          listId={props.section.list ?? null}
+          onOpenList={props.onOpenList}
+        />
       </If>
       <If
         when={
@@ -393,11 +517,21 @@ export function SectionView(props: SectionViewProps) {
           (!props.section.list || !props.onOpenList)
         }
       >
-        <HeaderRow title={props.section.title} listId={props.section.list ?? null} onOpenList={props.onOpenList} />
+        <HeaderRow
+          title={props.section.title}
+          subtitle={props.section.subtitle ?? null}
+          listId={props.section.list ?? null}
+          onOpenList={props.onOpenList}
+        />
       </If>
 
       <If when={props.section.layout === "hero"}>
-        <HeroBanner section={props.section} onOpenList={props.onOpenList} onOpenMedia={props.onOpenMedia} />
+        <HeroBanner
+          section={props.section}
+          onOpenList={props.onOpenList}
+          onOpenMedia={props.onOpenMedia}
+          onPlayMedia={props.onPlayMedia}
+        />
       </If>
 
       <If when={props.section.layout === "posters"}>
@@ -408,8 +542,25 @@ export function SectionView(props: SectionViewProps) {
         <BackdropRow media={props.section.media} onPress={rowPress()} />
       </If>
 
+      <If when={gridLayout()}>
+        <MediaGrid
+          media={props.section.media}
+          cols={gridCols()}
+          ranked={props.section.ranked}
+          onPress={rowPress()}
+        />
+      </If>
+
+      <If when={props.section.layout === "live"}>
+        <LiveGrid
+          channels={props.section.live}
+          cols={props.section.columns ?? 4}
+          onPress={props.onPlayLive}
+        />
+      </If>
+
       <If when={props.section.layout === "tiles"}>
-        <View class={`flex-row flex-wrap ${GAP.compact} px-1`}>
+        <View class={`flex-row flex-wrap ${GAP.compact}`}>
           <Each of={props.section.tiles} key={(tile) => `${tile.list}|${tile.page ?? ""}|${tile.title}`}>
             {(tile) => (
               <TileChip
@@ -429,7 +580,7 @@ export function SectionView(props: SectionViewProps) {
 
       <If when={props.section.layout === "people"}>
         <Scroll horizontal class="w-full" scrollbar={false}>
-          <View class={`flex-row ${GAP.element} px-1 py-1`}>
+          <View class={`flex-row ${GAP.element} py-1`}>
             <Each of={props.section.people} key="index">
               {(person) => <PersonCard person={person()} />}
             </Each>
@@ -442,13 +593,13 @@ export function SectionView(props: SectionViewProps) {
       </If>
 
       <If when={props.section.layout === "facts"}>
-        <View class="px-1">
+        <View>
           <FactsList facts={props.section.facts} />
         </View>
       </If>
 
       <If when={props.section.layout === "text"}>
-        <View class="px-1">
+        <View>
           <Card padded>
             <Text class="text-[14px] text-foreground">{props.section.text ?? ""}</Text>
           </Card>

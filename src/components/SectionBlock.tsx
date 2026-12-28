@@ -2,7 +2,7 @@
 // id (the built-in Douban plugin does this), it lazy-loads page 1 with `Catalog.list(list, 1)` and merges
 // it into the section before rendering with SectionView.
 import { computed, resource, Text, View } from "nsh";
-import type { Media, Section } from "ntv-native";
+import type { LiveChannel, Media, Section } from "ntv-native";
 import { t } from "../core/i18n";
 import { loadCatalogList, type PluginInfo } from "../core/plugins";
 import { Button, GAP, gutterX, Skeleton } from "./ui";
@@ -14,6 +14,8 @@ export interface SectionBlockProps {
   plugin: PluginInfo;
   onOpenList: (listId: string, title: string) => void;
   onOpenMedia: (media: Media) => void;
+  onPlayMedia?: (media: Media) => void;
+  onPlayLive?: (channel: LiveChannel) => void;
   onOpenPage?: (pageId: string, title: string) => void;
 }
 
@@ -28,7 +30,7 @@ function SectionLoadingSkeleton(props: { section: Section }) {
       <View class={`flex-row items-center justify-between ${gutterX()}`}>
         <Text class="text-[21px] font-bold text-foreground">{props.section.title}</Text>
       </View>
-      <View class="flex-row gap-3 overflow-hidden px-2">
+      <View class={`flex-row gap-3 overflow-hidden ${gutterX()}`}>
         <Each of={[0, 1, 2, 3, 4, 5]} key="index">
           {(_, index) => (
             <Skeleton
@@ -48,7 +50,14 @@ function SectionLoadingSkeleton(props: { section: Section }) {
 
 export function SectionBlock(props: SectionBlockProps) {
   const needsList = () =>
-    (props.section.layout === "hero" || props.section.layout === "posters" || props.section.layout === "backdrops") &&
+    (props.section.layout === "hero" ||
+      props.section.layout === "posters" ||
+      props.section.layout === "backdrops" ||
+      props.section.layout === "row1" ||
+      props.section.layout === "row2" ||
+      props.section.layout === "row3" ||
+      props.section.layout === "row4" ||
+      props.section.layout === "list") &&
     props.section.media.length === 0 &&
     !!props.section.list;
 
@@ -100,6 +109,8 @@ export function SectionBlock(props: SectionBlockProps) {
         section={merged()}
         onOpenList={props.onOpenList}
         onOpenMedia={props.onOpenMedia}
+        onPlayMedia={props.onPlayMedia}
+        onPlayLive={props.onPlayLive}
         onOpenPage={props.onOpenPage}
       />
     </If>

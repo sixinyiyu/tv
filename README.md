@@ -54,7 +54,7 @@
 │   │   ├── index.ts
 │   │   ├── DesktopTitleBar.tsx # 桌面端自绘标题栏（desktop={{ windowDrag: true }}，可拖动窗口到其他显示屏）
 │   │   ├── SectionCard.tsx     # 业务组件（跨页面复用）
-│   │   └── SectionView.tsx     # 按 Section.layout 渲染 hero/posters/backdrops/tiles/people/images/facts/text
+│   │   └── SectionView.tsx     # 按 Section.layout 渲染 hero/posters/backdrops/row1-row4/list/live/tiles/people/images/facts/text
 │   └── core/                   # 跨模块基础设施（不依赖 pages/components/layouts）
 │       ├── i18n.ts             # t() / tn() / uiLanguage()
 │       ├── lib/                # 纯逻辑：async / cache / error / plugin-index.ts / plugin-source.ts
@@ -63,7 +63,7 @@
 │       └── prefs/              # 设备偏好：tv-mode.ts、tabs.ts（根 Tab）
 ├── ext/                        # Rust 原生扩展（nshm native modules）
 │   ├── ntv-native/             # 插件运行时（QuickJS 沙箱）、Stremio、备份、片库索引文件
-│   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav
+│   │   └── plugins/            # 内置 JS 插件：douban / tmdb / maccms / webdav / live_m3u / curated
 │   ├── ntv-player/             # 统一 LGPL libmpv 播放器、媒体网关、投屏、下载、去广告
 │   ├── ntv-torrent/            # 内置 librqbit P2P 引擎
 │   └── ntv-i18n/               # Rust 侧文案
@@ -216,7 +216,7 @@ nsh run       # Windows 桌面开发宿主（支持热更新）
 
 ## 3. 如何实现插件
 
-NTV 的插件是**单个 JavaScript 文件**（ES 模块），在 `ext/ntv-native` 的 QuickJS 沙箱中执行，不需要改应用或重新打包。内置插件（`ext/ntv-native/plugins/`：`douban.js`、`tmdb.js`、`maccms.js`、`webdav.js`）与第三方插件遵守同一份约定。
+NTV 的插件是**单个 JavaScript 文件**（ES 模块），在 `ext/ntv-native` 的 QuickJS 沙箱中执行，不需要改应用或重新打包。内置插件（`ext/ntv-native/plugins/`：`douban.js`、`tmdb.js`、`maccms.js`、`webdav.js`、`live_m3u.js`、`curated.js`）与第三方插件遵守同一份约定。
 
 ### 3.1 插件文件结构
 
@@ -287,7 +287,7 @@ export const catalog = {
 - `storage`（按插件隔离的持久化 KV，256 KB）、`cache`（带有效期内存缓存）
 - `console`、`config`（冻结的配置项）、`media`（片名识别/分类/字幕配对）
 
-**插件不画界面**：只返回数据与描述，界面由应用内置组件渲染（`catalog` 的 `Section[]` 有 `hero`/`posters`/`backdrops`/`tiles`/`people`/`images`/`facts`/`text` 八种 layout）。
+**插件不画界面**：只返回数据与描述，界面由应用内置组件渲染（`catalog` 的 `Section[]` 有 `hero`/`posters`/`backdrops`/`row1`/`row2`/`row3`/`row4`/`list`/`live`/`tiles`/`people`/`images`/`facts`/`text` 等 layout）。
 
 ### 3.5 插件 SDK 与调试
 
@@ -316,7 +316,7 @@ export const catalog = {
 2. **安装/删除**：点仓库条目的「下载并添加」→ 下载脚本 → 用原生 `Plugins.manifest(source, language)` 校验并从清单读 `@hosts`/`@provides`/`@version` → 系统确认框展示 `plugins.access` 文案（版本、能力、可访问域名）→ 确认后把脚本正文存入 `ntv.plugins.v1`（`core/plugins/store.ts`，`persisted()`）。id 与内置插件/已装插件冲突时给出对应提示。删除远程插件时同时清理配置并调用 `Plugins.clearStorage(id)`。
 3. **插件级配置**：`@setting` 字段（text/secret/url/select/bool）显示在插件卡片里，直接持久化到 `ntv.plugin-configs.v1`；调用插件时作为 `PluginRef.config` 传入。
 4. **首页来源**：`ntv.plugin-home-catalog.v1` 记录所选 `catalog` 插件 id；默认 `douban`，其次第一个可用的 `catalog` 插件。必填配置未填时首页显示「需要配置」并引导到插件页。
-5. **动态首页**：`HomePage` 用 `resource` 调 `Catalog.home(PluginRef)`（带取消票据，AbortSignal 触发 `Plugins.cancel`），拿到的 `Section[]` 交给 `src/components/SectionView.tsx` 按 `layout` 渲染 8 种版式：`hero` / `posters` / `backdrops` / `tiles` / `people` / `images` / `facts` / `text`；空行自动跳过。行内的「查看全部」/ 分类 tile 走 `nav.openCatalogList(...)` 打开 `CatalogListPage`，用 `Catalog.list(plugin, listId, page)` 分页并支持「加载更多」。
+5. **动态首页**：`HomePage` 用 `resource` 调 `Catalog.home(PluginRef)`（带取消票据，AbortSignal 触发 `Plugins.cancel`），拿到的 `Section[]` 交给 `src/components/SectionView.tsx` 按 `layout` 渲染版式：`hero` / `posters` / `backdrops` / `row1` / `row2` / `row3` / `row4` / `list` / `live` / `tiles` / `people` / `images` / `facts` / `text`；空行自动跳过。行内的「查看全部」/ 分类 tile 走 `nav.openCatalogList(...)` 打开 `CatalogListPage`，用 `Catalog.list(plugin, listId, page)` 分页并支持「加载更多」。
 6. **尚未恢复**：媒体详情页（`Catalog.detail`）、搜索、播放源（`Sources.*`）、网页解析与主题插件页面不在本次范围内；远程插件目前按 id 去重、不做版本升级（后续可补）。
 
 ---

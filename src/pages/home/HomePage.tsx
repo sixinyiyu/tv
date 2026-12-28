@@ -3,7 +3,7 @@
 // sit above the content. The last successful result is cached locally and shown while loading or on failure.
 import { computed, List, resource, Scroll, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
-import type { Media, Section } from "ntv-native";
+import type { LiveChannel, Media, Section } from "ntv-native";
 import { EndOfList } from "../../components/EndOfList";
 import { SectionBlock } from "../../components/SectionBlock";
 import { posterSize } from "../../components/MediaPoster";
@@ -34,6 +34,7 @@ import {
   Skeleton,
   TabBarSpacer,
 } from "../../components/ui";
+import { playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { watchHistory, type HistoryEntry } from "../../core/playback/history";
 import { mainRouteIsTop, nav, rootStack } from "../../router";
 import { sectionKey, visibleSections } from "./logic";
@@ -235,6 +236,14 @@ export function HomePage() {
     const plugin = catalog();
     if (plugin) nav.openCatalogPage(plugin.id, pageId, title);
   };
+  const playMedia = (media: Media) => {
+    const plugin = catalog();
+    if (plugin && !playMediaDirect(plugin.id, media)) nav.openDetail(plugin.id, media.id, media.title);
+  };
+  const playLive = (channel: LiveChannel) => {
+    const plugin = catalog();
+    if (plugin) playLiveChannel(plugin.id, channel);
+  };
 
   // Keep the home data in memory, but release its image-heavy view tree while a pushed page is
   // covering it (NavStack keeps pages mounted); returning re-mounts it from the retained sections.
@@ -379,6 +388,8 @@ export function HomePage() {
             plugin={catalog()!}
             onOpenList={openList}
             onOpenMedia={openMedia}
+            onPlayMedia={playMedia}
+            onPlayLive={playLive}
             onOpenPage={openPage}
           />
         )}

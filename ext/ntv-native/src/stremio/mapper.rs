@@ -917,6 +917,7 @@ fn map_meta_preview(raw: RawMeta) -> Option<StremioMetaPreview> {
         logo: logo.clone(),
         subtitle: release_info.clone(),
         overview: description.clone(),
+        ..Default::default()
     };
 
     Some(StremioMetaPreview {
@@ -1027,6 +1028,7 @@ fn map_meta_detail(raw: RawMeta, cache_max_age: Option<u64>) -> Option<StremioMe
         logo,
         subtitle: release_info.clone(),
         overview: description,
+        ..Default::default()
     };
     let detail = MediaDetail {
         media,

@@ -413,7 +413,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           <If
                             when={formFactor() === "tv"}
                             else={
-                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} px-1 py-1`}>
+                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} py-1`}>
                                 <Each of={[...d().directors, ...d().cast]} key="index">
                                   {(person) => <CastCard person={person()} />}
                                 </Each>
@@ -422,7 +422,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           >
                             <View class={gutterX()}>
                               <Scroll horizontal class="w-full" scrollbar={false}>
-                                <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                <View class={`flex-row ${GAP.element} py-1`}>
                                   <Each of={[...d().directors, ...d().cast]} key="index">
                                     {(person) => <CastCard person={person()} />}
                                   </Each>
@@ -447,7 +447,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           <If
                             when={formFactor() === "tv"}
                             else={
-                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} px-1 py-1`}>
+                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} py-1`}>
                                 <Each of={d().backdrops} key="index">
                                   {(src) => <StillCard src={src()} />}
                                 </Each>
@@ -456,7 +456,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           >
                             <View class={gutterX()}>
                               <Scroll horizontal class="w-full" scrollbar={false}>
-                                <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                                <View class={`flex-row ${GAP.element} py-1`}>
                                   <Each of={d().backdrops} key="index">
                                     {(src) => <StillCard src={src()} />}
                                   </Each>
@@ -470,10 +470,14 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
 
                     {/* Extra sections returned by the plugin */}
                     <If when={d().sections.some((section) => !section.builtin)}>
-                      <View class={gutterX()} onLayout={({ bounds }) => extraTop.set(bounds.origin.y)}>
+                      <View onLayout={({ bounds }) => extraTop.set(bounds.origin.y)}>
                         <If
                           when={near(extraTop)}
-                          else={<DetailRowSkeleton count={4} width={posterSize().w} height={posterSize().h} />}
+                          else={
+                            <View class={gutterX()}>
+                              <DetailRowSkeleton count={4} width={posterSize().w} height={posterSize().h} />
+                            </View>
+                          }
                         >
                           <Each of={d().sections.filter((section) => !section.builtin)} key={(section) => `${section.layout}:${section.id}`}>
                             {(section) => <SectionView section={section()} onOpenList={openList} onOpenMedia={openMedia} />}
@@ -492,7 +496,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                         >
                           <View class={gutterX()}>
                             <Scroll horizontal class="w-full" scrollbar={false}>
-                              <View class={`flex-row ${GAP.element} px-1 py-1`}>
+                              <View class={`flex-row ${GAP.element} py-1`}>
                                 <Each of={relatedItems()} key={(item) => item.id}>
                                   {(item) => (
                                     <Pressable

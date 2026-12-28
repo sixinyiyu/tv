@@ -2,7 +2,7 @@
 // provide a source (`live` extension point), fetching a source's channel playlist, and the live
 // page's current source/channel/line selection (kept in memory while the app runs).
 import { signal } from "nsh";
-import { Lives } from "ntv-native";
+import { Lives, type LivePlaylist } from "ntv-native";
 import { createLiveRef, listPlugins, type PluginInfo } from "../plugins";
 import { findLiveSource, liveSources, type LiveSourceRecord } from "./store";
 
@@ -27,20 +27,74 @@ export function livePluginOf(source: LiveSourceRecord, language: string): Plugin
   return listPlugins(language).find((plugin) => plugin.id === source.pluginId) ?? null;
 }
 
-/** Fetches and parses a live source's playlist through its plugin (`live.channels()`). */
-export function fetchLivePlaylist(
+const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000;
+const playlistCache = new Map<string, { playlist: LivePlaylist; at: number }>();
+const playlistInflight = new Map<string, Promise<LivePlaylist>>();
+
+function playlistCacheKey(plugin: PluginInfo, config: Record<string, string>): string {
+  const entries = Object.entries(config).sort(([a], [b]) => a.localeCompare(b));
+  return `${plugin.id}:${JSON.stringify(entries)}`;
+}
+
+/** Drops cached playlists (used when the live source list is reset). */
+export function clearLivePlaylistCache(): void {
+  playlistCache.clear();
+  playlistInflight.clear();
+}
+
+export interface FetchLivePlaylistOptions {
+  /** Bypass the cache and ask the plugin for a fresh playlist (the refresh button). */
+  force?: boolean;
+  /** Fall back to the last cached playlist when a refresh fails (default true). */
+  allowStale?: boolean;
+}
+
+/**
+ * Fetches and parses a live source's playlist through its plugin (`live.channels()`), caching the
+ * last successful result so opening the live page right after previewing a source does not make a
+ * second slow network request. A failed refresh falls back to the last cached playlist.
+ */
+export async function fetchLivePlaylist(
   plugin: PluginInfo,
   config: Record<string, string>,
   signal?: AbortSignal,
-) {
-  return Lives.channels(createLiveRef(plugin, config, signal));
+  options: FetchLivePlaylistOptions = {},
+): Promise<LivePlaylist> {
+  const key = playlistCacheKey(plugin, config);
+  const cached = playlistCache.get(key);
+  const fresh = cached && Date.now() - cached.at < PLAYLIST_CACHE_TTL_MS;
+  if (!options.force && fresh) return cached.playlist;
+  if (!options.force) {
+    const existing = playlistInflight.get(key);
+    if (existing) return existing;
+  }
+  let request: Promise<LivePlaylist>;
+  request = Lives.channels(createLiveRef(plugin, config, signal))
+    .then((playlist) => {
+      playlistCache.set(key, { playlist, at: Date.now() });
+      return playlist;
+    })
+    .catch((error) => {
+      if (cached && !signal?.aborted && options.allowStale !== false) return cached.playlist;
+      throw error;
+    })
+    .finally(() => {
+      if (playlistInflight.get(key) === request) playlistInflight.delete(key);
+    });
+  playlistInflight.set(key, request);
+  return request;
 }
 
 /** Fetches the playlist of a configured live source; fails when its plugin is gone. */
-export function fetchLiveSourcePlaylist(source: LiveSourceRecord, language: string, signal?: AbortSignal) {
+export function fetchLiveSourcePlaylist(
+  source: LiveSourceRecord,
+  language: string,
+  signal?: AbortSignal,
+  options: FetchLivePlaylistOptions = {},
+) {
   const plugin = livePluginOf(source, language);
   if (!plugin) return Promise.reject(new Error(`live plugin not found: ${source.pluginId}`));
-  return fetchLivePlaylist(plugin, source.config, signal);
+  return fetchLivePlaylist(plugin, source.config, signal, options);
 }
 
 /** A stable key for one channel inside its source. */

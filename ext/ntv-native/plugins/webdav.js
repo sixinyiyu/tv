@@ -4,8 +4,8 @@
 // @version     3
 // @api         2
 // @provides    source
-// @description NAS、AList / OpenList 挂载的网盘等 WebDAV 目录；每个目录添加为一个播放源，可加进片库
-// @description:en WebDAV directories of a NAS or of cloud drives mounted with AList / OpenList; each directory is added as a playback source and can join the library
+// @description 通过 WebDAV 将 NAS、AList / OpenList 等存储挂载为影视资源目录
+// @description:en Mount NAS, AList / OpenList and other storage as media directories over WebDAV
 // @hosts       *
 // @field       url url 目录地址（如 https://dav.example.com/dav/影视/）
 // @field:en    url Directory address (such as https://dav.example.com/dav/Movies/)

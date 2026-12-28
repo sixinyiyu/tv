@@ -348,6 +348,14 @@
     "en": "Plugin settings",
     "zh": "插件配置"
   },
+  "plugins.config.open_sources": {
+    "en": "Playback sources",
+    "zh": "前往播放源"
+  },
+  "plugins.config.open_live": {
+    "en": "Live sources",
+    "zh": "前往直播源"
+  },
   "plugins.subtitle": {
     "en": "Home source, installed plugins and plugin repositories",
     "zh": "管理首页来源、已安装插件与插件仓库"

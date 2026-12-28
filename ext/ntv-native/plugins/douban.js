@@ -5,8 +5,8 @@
 // @version      10
 // @api          2
 // @provides     catalog
-// @description  豆瓣电影与剧集榜单、分类筛选、完整影视资料与搜索（m.douban.com 移动端接口）
-// @description:en Douban's movie and series rankings, filtered categories, rich details and search (the m.douban.com mobile API)
+// @description  豆瓣电影与剧集榜单、分类筛选、影视资料与搜索
+// @description:en Douban movie and series rankings, category filters, metadata and search
 // @hosts        m.douban.com movie.douban.com
 // @imageReferer https://m.douban.com/
 // ==/NTVPlugin==

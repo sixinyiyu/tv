@@ -1,7 +1,7 @@
 // The dynamic home page: sections come from the chosen media library (`catalog`) plugin's `Catalog.home()`.
 // On TV/tablet/desktop the channels live in the top navigation; on phone a compact brand row + channel chips
 // sit above the content. The last successful result is cached locally and shown while loading or on failure.
-import { computed, List, resource, Scroll, Text, View } from "nsh";
+import { computed, List, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
 import type { LiveChannel, Media, Section } from "ntv-native";
 import { EndOfList } from "../../components/EndOfList";
@@ -11,9 +11,10 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import {
   cachedHomeSections,
+  homeCacheKey,
   homeCatalog,
   isTvBoxCatalog,
-  loadHomeSections,
+  loadHomeCatalogSections,
   probeTvBoxLists,
   missingSettings,
   pluginConfigOf,
@@ -180,6 +181,9 @@ function HomePageSkeleton() {
   );
 }
 
+/** The last non-empty layout that loaded successfully, kept while another source loads or fails. */
+const lastGoodHome = signal<Section[] | null>(null);
+
 export function HomePage() {
   const catalog = computed(() => homeCatalog(uiLanguage()));
 
@@ -191,7 +195,7 @@ export function HomePage() {
 
   const home = resource<HomeSource | null, Section[] | null>(source, async (input, info) => {
     if (!input) return null;
-    let sections = await loadHomeSections(input.plugin, info.signal);
+    let sections = await loadHomeCatalogSections(input.plugin, info.signal);
     if (input.probe && isTvBoxCatalog(input.plugin)) {
       const ids = [...new Set(sections.map((section) => (section.list == null ? "" : String(section.list))).filter(Boolean))];
       try {
@@ -201,7 +205,8 @@ export function HomePage() {
         // Keep the declared rows when probing itself is unavailable.
       }
     }
-    saveHomeCache(input.plugin.id, sections);
+    saveHomeCache(homeCacheKey(input.plugin), sections);
+    if (sections.length > 0) lastGoodHome.set(sections);
     return sections;
   });
 
@@ -211,10 +216,11 @@ export function HomePage() {
     if (Array.isArray(live)) return visibleSections(live);
     const plugin = catalog();
     if (plugin) {
-      const cached = cachedHomeSections(plugin.id);
+      const cached = cachedHomeSections(homeCacheKey(plugin));
       if (cached) return visibleSections(cached);
     }
-    return [];
+    const fallback = lastGoodHome();
+    return fallback ? visibleSections(fallback) : [];
   };
   // Keep a stable array identity between unrelated renders: List treats a new snapshot identity as a data reset.
   // A plugin with missing setup never shows cached rows while its setup card is on screen.

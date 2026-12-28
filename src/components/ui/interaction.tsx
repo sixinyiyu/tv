@@ -53,6 +53,8 @@ export function touchSlop(height: number): number {
 /** A pressable content block (poster card, backdrop tile, text action) with hover, focus ring, TV lift scale, press feedback, and accessible role. */
 export function Pressable(props: {
   onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   accessibilityLabel?: string;
   testID?: string;
   hitSlop?: number;
@@ -71,6 +73,8 @@ export function Pressable(props: {
         dismissKeyboard();
         props.onPress();
       }}
+      onFocusIn={props.onFocus}
+      onFocusOut={props.onBlur}
       class={`rounded-(--radius) hover:opacity-90 active:opacity-80 ${focusRingClass()} ${props.class ?? ""}`}
       style={pressTransition()}
       activeStyle={pressSink()}

@@ -8,11 +8,11 @@ use crate::domain::PluginManifest;
 /// The sources of the built-in plugins: the first one providing a media library is the default home source.
 const SCRIPTS: &[&str] = &[
     include_str!("../../plugins/douban.js"),
+    include_str!("../../plugins/curated.js"),
     include_str!("../../plugins/tmdb.js"),
     include_str!("../../plugins/maccms.js"),
     include_str!("../../plugins/webdav.js"),
     include_str!("../../plugins/live_m3u.js"),
-    include_str!("../../plugins/curated.js"),
 ];
 
 /// A built-in plugin handed to TSX: its manifest and its source.
@@ -58,7 +58,7 @@ mod tests {
         }
         assert_eq!(
             ids,
-            ["douban", "tmdb", "maccms", "webdav", "live_m3u", "curated"]
+            ["douban", "curated", "tmdb", "maccms", "webdav", "live_m3u"]
         );
         assert_eq!(all("en").len(), 6);
         assert_eq!(all("zh").len(), 6);

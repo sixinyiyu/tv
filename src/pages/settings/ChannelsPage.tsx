@@ -1,6 +1,6 @@
 // Settings → 首页与频道: choose the home catalog plugin, toggle which content channels appear in the top
 // navigation, and preview how the current plugin's `Catalog.home()` sections will render (plus fallback notes).
-import { computed, resource, Scroll, Text, View } from "nsh";
+import { cleanup, computed, resource, Scroll, Text, View } from "nsh";
 import {
   Badge,
   Button,
@@ -18,13 +18,15 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import {
   cachedHomeSections,
+  cancelHomePrefetch,
   catalogPlugins,
   chooseHomeCatalog,
+  homeCacheKey,
   homeCatalog,
-  loadHomeSections,
+  loadHomeCatalogSections,
   missingSettings,
   pluginConfigOf,
-  saveHomeCache,
+  scheduleHomePrefetch,
 } from "../../core/plugins";
 import { allChannels, isChannelDisabled, probeCatalogPref, setChannelDisabled, setProbeCatalogPref } from "../../core/prefs";
 
@@ -42,9 +44,7 @@ export function ChannelsPage(props: { onBack?: () => void }) {
   const preview = resource(source, async (input, info) => {
     if (!input) return null;
     try {
-      const sections = await loadHomeSections(input.plugin, info.signal);
-      saveHomeCache(input.plugin.id, sections);
-      return sections;
+      return await loadHomeCatalogSections(input.plugin, info.signal);
     } catch {
       return null;
     }
@@ -54,8 +54,10 @@ export function ChannelsPage(props: { onBack?: () => void }) {
     const live = preview();
     if (Array.isArray(live)) return live;
     const plugin = active();
-    return plugin ? cachedHomeSections(plugin.id) ?? [] : [];
+    return plugin ? cachedHomeSections(homeCacheKey(plugin)) ?? [] : [];
   };
+
+  cleanup(() => cancelHomePrefetch());
 
   return (
     <Scroll class="flex-1">
@@ -85,6 +87,12 @@ export function ChannelsPage(props: { onBack?: () => void }) {
                       {(plugin) => (
                         <Pressable
                           onPress={() => chooseHomeCatalog(plugin().id)}
+                          onFocus={() => {
+                            if (formFactor() === "tv") scheduleHomePrefetch(plugin());
+                          }}
+                          onBlur={() => {
+                            if (formFactor() === "tv") cancelHomePrefetch();
+                          }}
                           accessibilityLabel={plugin().name}
                           class={`rounded-xl px-2 py-2 ${active()?.id === plugin().id ? "bg-primary/10" : ""}`}
                         >

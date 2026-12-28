@@ -4,8 +4,8 @@
 // @version      9
 // @api          2
 // @provides     catalog
-// @description  The Movie Database：全球电影与剧集榜单、分类发现与完整资料，背景图干净、带片名 Logo。令牌在 themoviedb.org 的“设置 → API”中获取（API 读访问令牌）
-// @description:en The Movie Database: worldwide movie and series rankings, filtered discovery and rich details, with clean backdrops and title logos. Get the token on themoviedb.org under Settings → API (the API read access token)
+// @description  The Movie Database 电影与剧集榜单、分类发现与影视资料
+// @description:en The Movie Database rankings, discovery, and movie and series metadata
 // @hosts        api.themoviedb.org
 // @setting      TMDB_TOKEN secret API 读访问令牌
 // @setting:en   TMDB_TOKEN API read access token

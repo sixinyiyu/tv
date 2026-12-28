@@ -1,15 +1,15 @@
 // ==NTVPlugin==
 // @id          curated
-// @name        精选目录
+// @name        Le严选
 // @name:en     Curated catalog
 // @version     1
 // @api         2
 // @provides    catalog
-// @description 由后端生成的 letv.curated/v1 精选目录（频道 → 专题 → 资源组件 → 内容库），支持电影、电视剧、直播、专题文字与分类入口
-// @description:en Backend-generated letv.curated/v1 curated catalog (channel → subject → widget → items) for movies, series, live channels, text blocks and category tiles
+// @description 由后端生成的 Le严选目录，支持加载自定义配置的频道与影视专题
+// @description:en Backend-generated Le Select catalog that loads custom-configured channels and media subjects
 // @hosts       *
-// @setting     url url 精选目录 JSON 地址
-// @setting:en  url Curated catalog JSON address
+// @setting     url url 配置地址
+// @setting:en  url Configuration URL
 // ==/NTVPlugin==
 
 // Built-in curated catalog plugin. The JSON is a data-only document described in docs/curated-catalog.md;
@@ -24,16 +24,36 @@ const SCHEMA = "letv.curated/v1";
 const CACHE_TTL = 300;
 const PAGE_SIZE = 20;
 const PLAYABLE_LAYOUTS = new Set(["hero", "posters", "backdrops", "row1", "row2", "row3", "row4", "list"]);
-// The JSON contract uses semantic `row-2` style subject types; the host's SectionLayout enum spells
-// them `row2` (PropEnum derives names without punctuation).
-const SUBJECT_LAYOUTS = new Map([
-  ["hero", "hero"],
-  ["row-1", "row1"],
-  ["row-2", "row2"],
-  ["row-3", "row3"],
-  ["row-4", "row4"],
-  ["list", "list"],
-]);
+
+/** Parses the optional `columns` field (1..4); defaults to 4. */
+function columnsOf(raw, fallback) {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(4, Math.max(1, Math.floor(value)));
+}
+
+/**
+ * Resolves a subject's semantic type into the host's SectionLayout:
+ * `hero` / `list` stay as-is; `grid` uses `columns` (1..4) and maps to the host's `rowN`.
+ * Legacy `row-1`..`row-4` values are still accepted for compatibility; new documents should use
+ * `type: "grid"` + `columns`.
+ */
+function subjectLayout(raw) {
+  const type = text(raw.type).toLowerCase();
+  if (type === "hero") return { layout: "hero", columns: 4 };
+  if (type === "list") return { layout: "list", columns: 1 };
+  if (type === "grid") {
+    const columns = columnsOf(raw.columns, 4);
+    return { layout: `row${columns}`, columns };
+  }
+  const legacy = /^row-([1-4])$/.exec(type);
+  if (legacy) {
+    const columns = Number(legacy[1]);
+    return { layout: `row${columns}`, columns };
+  }
+  const columns = columnsOf(raw.columns, 4);
+  return { layout: `row${columns}`, columns };
+}
 const ICONS = new Set([
   "home", "search", "user", "play", "pause", "star", "history", "refresh", "grid", "list",
   "server", "gear", "alert", "more", "tv", "film", "clapper", "sparkles", "mic", "heart",
@@ -70,7 +90,7 @@ function badSchema(detail) {
   fail(
     i18n.pick({
       en: `Invalid curated catalog (${detail})`,
-      zh: `精选目录格式无效（${detail}）`,
+      zh: `Le严选格式无效（${detail}）`,
     }),
   );
 }
@@ -251,7 +271,7 @@ function normalizeCatalog(raw) {
 
 async function load() {
   const url = text(config.url);
-  if (!url) fail(i18n.pick({ en: "Configure the curated catalog URL first", zh: "请先配置精选目录 JSON 地址" }));
+  if (!url) fail(i18n.pick({ en: "Configure the curated catalog URL first", zh: "请先配置 Le严选地址" }));
   if (cached && cached.url === url && Date.now() - cached.at < CACHE_TTL * 1000) return cached.value;
   try {
     const body = await http.get(url, undefined, { cache: CACHE_TTL });
@@ -292,6 +312,7 @@ function sectionId(subject, widget, index) {
 /** Maps one widget onto catalog section fields; returns null when it has nothing to show. */
 function buildWidgetSection(catalog, channel, subject, widget, index) {
   const widgetTitle = subject.widgets.length > 1 ? text(widget.raw.title) || subject.title : subject.title;
+  const spec = subjectLayout(subject.raw);
   const layout =
     widget.widgetType === "live"
       ? "live"
@@ -299,7 +320,7 @@ function buildWidgetSection(catalog, channel, subject, widget, index) {
         ? "text"
         : widget.widgetType === "tiles"
           ? "tiles"
-          : SUBJECT_LAYOUTS.get(text(subject.raw.type)) || "posters";
+          : spec.layout;
   /** @type {any} */
   const section = {
     id: sectionId(subject, widget, index),
@@ -349,9 +370,7 @@ function buildWidgetSection(catalog, channel, subject, widget, index) {
   if (matched.length === 0) return null;
   section.layout = layout;
   if (widget.widgetType === "live") {
-    const subjectType = text(subject.raw.type);
-    const columns = subjectType === "row-2" ? 2 : subjectType === "row-3" ? 3 : subjectType === "row-1" || subjectType === "list" ? 1 : 4;
-    section.columns = columns;
+    section.columns = spec.columns;
     section.items = matched.map((item) => item.channel).filter(Boolean);
     return section;
   }

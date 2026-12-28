@@ -31,7 +31,7 @@ import {
 } from "../lib/plugin-index";
 import { fetchPluginIndex, fetchPluginSource, PluginDownloadError } from "../lib/plugin-source";
 import { playbackSources } from "../sources/store";
-import { saveHomeCache } from "./home-cache";
+import { cachedHomeSections, saveHomeCache } from "./home-cache";
 import {
   addPluginRepository,
   hasRepository,
@@ -207,14 +207,112 @@ export function loadHomeSections(plugin: PluginInfo, signal?: AbortSignal): Prom
   return Catalog.home(createPluginRef(plugin, signal));
 }
 
-/** Warms the home cache for a newly selected catalog so switching is instant when it finishes first. */
-export async function prefetchHomeCatalog(plugin: PluginInfo): Promise<void> {
-  try {
-    const sections = await loadHomeSections(plugin);
-    saveHomeCache(plugin.id, sections);
-  } catch {
-    // The home page will retry and show its own skeleton/error state.
+/** Stable, secret-free cache key for a catalog plugin's home sections: plugin + language + config hash. */
+export function homeCacheKey(plugin: PluginInfo, language: string = uiLanguage()): string {
+  const config = plugin.config ?? pluginConfigOf(plugin.id);
+  const signature = Object.keys(config)
+    .sort()
+    .map((key) => `${key}=${config[key] ?? ""}`)
+    .join("\u001f");
+  let hash = 2166136261;
+  for (let index = 0; index < signature.length; index++) {
+    hash ^= signature.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
   }
+  return `${plugin.id}|${language}|${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+interface HomeRequestTask {
+  controller: AbortController;
+  promise: Promise<Section[]>;
+  waiters: Set<symbol>;
+}
+
+const homeRequests = new Map<string, HomeRequestTask>();
+const PREFETCH_DELAY_MS = 600;
+
+function abortHomeRequest(key: string, task: HomeRequestTask): void {
+  task.controller.abort();
+  if (homeRequests.get(key) === task) homeRequests.delete(key);
+}
+
+/**
+ * Loads `Catalog.home()` once per plugin/config/language. Concurrent callers (preview, prefetch, home page)
+ * share the same in-flight request; cancelling one waiter only aborts the native request when no waiter remains.
+ */
+export function loadHomeCatalogSections(plugin: PluginInfo, signal?: AbortSignal): Promise<Section[]> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new Error("Aborted"));
+  const key = homeCacheKey(plugin);
+  let task = homeRequests.get(key);
+  if (!task) {
+    const controller = new AbortController();
+    const promise = loadHomeSections(plugin, controller.signal)
+      .then((sections) => {
+        saveHomeCache(key, sections);
+        return sections;
+      })
+      .finally(() => {
+        if (homeRequests.get(key)?.promise === promise) homeRequests.delete(key);
+      });
+    task = { controller, promise, waiters: new Set() };
+    homeRequests.set(key, task);
+  }
+
+  const owned = task;
+  const waiter = Symbol("home-loader");
+  owned.waiters.add(waiter);
+  const onAbort = () => {
+    owned.waiters.delete(waiter);
+    if (owned.waiters.size === 0) abortHomeRequest(key, owned);
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  return owned.promise.finally(() => {
+    owned.waiters.delete(waiter);
+    signal?.removeEventListener("abort", onAbort);
+  });
+}
+
+let prefetchTask: { key: string; controller: AbortController; promise: Promise<void> } | null = null;
+let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Warms the home cache for a newly selected catalog so switching is instant when it finishes first. */
+export function prefetchHomeCatalog(plugin: PluginInfo): Promise<void> {
+  if (prefetchTimer) {
+    clearTimeout(prefetchTimer);
+    prefetchTimer = null;
+  }
+  const key = homeCacheKey(plugin);
+  if (cachedHomeSections(key)) return Promise.resolve();
+  if (prefetchTask && prefetchTask.key === key) return prefetchTask.promise;
+  prefetchTask?.controller.abort();
+  const controller = new AbortController();
+  const promise = loadHomeCatalogSections(plugin, controller.signal)
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => {
+      if (prefetchTask?.controller === controller) prefetchTask = null;
+    });
+  prefetchTask = { key, controller, promise };
+  return promise;
+}
+
+/** Keeps only one deferred prefetch: the focused source is warmed after the focus settles. */
+export function scheduleHomePrefetch(plugin: PluginInfo): void {
+  cancelHomePrefetch();
+  prefetchTimer = setTimeout(() => {
+    prefetchTimer = null;
+    void prefetchHomeCatalog(plugin);
+  }, PREFETCH_DELAY_MS);
+}
+
+/** Cancels a scheduled focus prefetch and any still-running prefetch request. */
+export function cancelHomePrefetch(): void {
+  if (prefetchTimer) {
+    clearTimeout(prefetchTimer);
+    prefetchTimer = null;
+  }
+  prefetchTask?.controller.abort();
+  prefetchTask = null;
 }
 
 /** Calls `catalog.list()` on `plugin`. */

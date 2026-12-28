@@ -5,8 +5,8 @@
 // @version     1
 // @api         2
 // @provides    live
-// @description 支持 M3U / M3U8 播放列表与 IPTV txt（#genre# 分组）的直播源
-// @description:en Live TV sources from M3U / M3U8 playlists and IPTV txt lists with #genre# groups
+// @description 支持 M3U / M3U8 播放列表与 IPTV txt 文件
+// @description:en Supports M3U / M3U8 playlists and IPTV txt files
 // @hosts       *
 // @field       url url 直播源地址（如 https://example.com/tv.m3u 或 iptv.txt）
 // @field:en    url Source address (such as https://example.com/tv.m3u or iptv.txt)

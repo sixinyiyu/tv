@@ -1,6 +1,6 @@
 // Plugins: the home page's media library source, the installed (built-in + remote) plugins with their settings,
 // and the plugin repositories (`index.json`) the user can add and install plugins from.
-import { computed, resource, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, resource, Scroll, signal, Text, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import type { Capability, ConfigField, PluginManifest } from "ntv-native";
 import {
@@ -16,11 +16,12 @@ import {
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage, type PluginIndex, type PluginIndexEntry } from "../../core/lib";
+import { openSettingsSection } from "../../core/prefs";
 import {
   addRepository,
-  catalogPlugins,
   checkPluginSource,
   chooseHomeCatalog,
+  cancelHomePrefetch,
   deleteRepository,
   downloadPluginSource,
   homeCatalog,
@@ -33,6 +34,7 @@ import {
   pluginRepositories,
   prefetchHomeCatalog,
   savePluginConfig,
+  scheduleHomePrefetch,
   uninstallPlugin,
   type PluginInfo,
   type PluginSourceCheck,
@@ -129,53 +131,67 @@ function ConfigFieldEditor(props: { pluginId: string; field: ConfigField }) {
   };
 
   return (
-    <View class={`flex-col ${GAP.compact}`}>
-      <Text class="text-[13px] text-muted-foreground">{props.field.label}</Text>
-      <If
-        when={props.field.kind === "select"}
-        else={
-          <If
-            when={props.field.kind === "bool"}
-            else={
-              <Input
-                value={value()}
-                placeholder={props.field.label}
-                masked={props.field.kind === "secret"}
-                onChange={({ value: next }) => set(next)}
-                class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
-              />
-            }
-          >
-            <Button
-              label={value() === "true" ? t("plugins.enabled") : t("plugins.disabled")}
-              size="sm"
-              variant={value() === "true" ? "primary" : "secondary"}
-              onPress={() => set(value() === "true" ? "false" : "true")}
-            />
-          </If>
-        }
-      >
-        <View class="flex-row flex-wrap gap-2">
-          <Each of={props.field.options} key={(option) => option.value}>
-            {(option) => (
+    <View class="flex-row items-center gap-2">
+      <Text class="w-28 shrink-0 text-[12px] text-muted-foreground line-clamp-1">{props.field.label}</Text>
+      <View class="min-w-0 flex-1">
+        <If
+          when={props.field.kind === "select"}
+          else={
+            <If
+              when={props.field.kind === "bool"}
+              else={
+                <Input
+                  value={value()}
+                  placeholder={props.field.label}
+                  masked={props.field.kind === "secret"}
+                  onChange={({ value: next }) => set(next)}
+                  class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
+                />
+              }
+            >
               <Button
-                label={option().label}
+                label={value() === "true" ? t("plugins.enabled") : t("plugins.disabled")}
                 size="sm"
-                variant={value() === option().value ? "primary" : "secondary"}
-                onPress={() => set(option().value)}
+                variant={value() === "true" ? "primary" : "secondary"}
+                onPress={() => set(value() === "true" ? "false" : "true")}
               />
-            )}
-          </Each>
-        </View>
-      </If>
+            </If>
+          }
+        >
+          <View class="flex-row flex-wrap gap-2">
+            <Each of={props.field.options} key={(option) => option.value}>
+              {(option) => (
+                <Button
+                  label={option().label}
+                  size="sm"
+                  variant={value() === option().value ? "primary" : "secondary"}
+                  onPress={() => set(option().value)}
+                />
+              )}
+            </Each>
+          </View>
+        </If>
+      </View>
     </View>
   );
 }
 
 function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
   const active = () => props.activeId === props.plugin.id;
+  const compact = () => formFactor() === "phone";
+  const settings = () => props.plugin.settings ?? [];
+  const fields = () => props.plugin.manifest.fields ?? [];
   const needsSetup = () =>
     props.plugin.provides.includes("catalog") && missingSettings(props.plugin).length > 0;
+  const liveOnly = () => props.plugin.provides.includes("live") && !props.plugin.provides.includes("source");
+  const sourceOpenLabel = () => t(liveOnly() ? "plugins.config.open_live" : "plugins.config.open_sources");
+  const canChooseHome = () => props.plugin.provides.includes("catalog") && props.plugin.id !== "maccms" && !active();
+  const focusPrefetch = () => {
+    if (formFactor() === "tv") scheduleHomePrefetch(props.plugin);
+  };
+  const blurPrefetch = () => {
+    if (formFactor() === "tv") cancelHomePrefetch();
+  };
 
   const remove = async () => {
     const picked = await AlertDialog.show({
@@ -190,57 +206,90 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
   };
 
   return (
-    <Card padded>
-      <View class={`flex-col ${GAP.compact}`}>
-        <View class="flex-row flex-wrap items-center gap-2">
-          <Text class="min-w-0 shrink text-[16px] font-semibold text-foreground line-clamp-1">{props.plugin.name}</Text>
-          <If when={active()}>
-            <Badge label={t("plugins.in_use")} variant="highlight" />
-          </If>
-          <If when={needsSetup()}>
-            <Badge label={t("plugins.needs_setup")} variant="warning" />
-          </If>
-        </View>
-        <Text class="text-[12px] text-muted-foreground">
-          {t("plugins.version_origin", { version: props.plugin.version, origin: originLabel(props.plugin) })}
-        </Text>
-        <If when={props.plugin.description}>{(description) => <Text class="text-[13px] text-muted-foreground">{description()}</Text>}</If>
-        <View class="flex-row flex-wrap items-center gap-2">
-          <Each of={props.plugin.provides} key="index">
-            {(capability) => <Badge label={capabilityLabel(capability())} variant="neutral" />}
-          </Each>
-        </View>
-        <Text class="text-[12px] text-muted-foreground">{accessLine(props.plugin.hosts)}</Text>
-
-        <View class="flex-row flex-wrap items-center gap-2">
-          <If when={props.plugin.provides.includes("catalog") && props.plugin.id !== "maccms" && !active()}>
-            <Button
-              label={t("media.choose_home_source", { name: props.plugin.name })}
-              size="sm"
-              variant="secondary"
-              onPress={() => {
-                chooseHomeCatalog(props.plugin.id);
-                void prefetchHomeCatalog(props.plugin);
-              }}
-            />
-          </If>
-          <If when={props.plugin.origin === "subscribed"}>
-            <Button
-              label={t("plugins.delete")}
-              icon="trash"
-              size="sm"
-              variant="danger"
-              onPress={remove}
-            />
-          </If>
+    <Card class={compact() ? "p-2.5" : "p-3"}>
+      <View class="flex-col gap-1.5">
+        <View class="flex-row flex-wrap items-center justify-between gap-2">
+          <View class="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
+            <Text class="min-w-0 shrink text-[16px] font-semibold text-foreground line-clamp-1">{props.plugin.name}</Text>
+            <If when={active()}>
+              <Badge label={t("plugins.in_use")} variant="highlight" />
+            </If>
+            <If when={needsSetup()}>
+              <Badge label={t("plugins.needs_setup")} variant="warning" />
+            </If>
+          </View>
+          <Text class="shrink-0 text-[12px] text-muted-foreground">
+            {t("plugins.version_origin", { version: props.plugin.version, origin: originLabel(props.plugin) })}
+          </Text>
         </View>
 
-        <If when={props.plugin.settings.length > 0}>
-          <View class={`flex-col ${GAP.compact} pt-1`}>
-            <Text class="text-[13px] font-medium text-muted-foreground">{t("plugins.config.title")}</Text>
-            <Each of={props.plugin.settings} key={(field) => field.name}>
-              {(field) => <ConfigFieldEditor pluginId={props.plugin.id} field={field()} />}
+        <View class="flex-row flex-wrap items-start justify-between gap-2">
+          <If when={props.plugin.description}>
+            {(description) => (
+              <Text class="min-w-[220px] flex-1 text-[13px] text-muted-foreground line-clamp-2">{description()}</Text>
+            )}
+          </If>
+          <View class="flex-row flex-wrap items-center justify-end gap-1.5">
+            <Each of={props.plugin.provides} key="index">
+              {(capability) => <Badge label={capabilityLabel(capability())} variant="neutral" />}
             </Each>
+            <If when={canChooseHome() && settings().length === 0}>
+              <Button
+                label={t("media.choose_home_source", { name: props.plugin.name })}
+                size="sm"
+                variant="secondary"
+                onFocus={focusPrefetch}
+                onBlur={blurPrefetch}
+                onPress={() => {
+                  chooseHomeCatalog(props.plugin.id);
+                  void prefetchHomeCatalog(props.plugin);
+                }}
+              />
+            </If>
+            <If when={fields().length > 0}>
+              <Button
+                label={sourceOpenLabel()}
+                size="sm"
+                variant="secondary"
+                onPress={() => openSettingsSection(liveOnly() ? "live" : "sources")}
+              />
+            </If>
+            <If when={props.plugin.origin === "subscribed"}>
+              <Button
+                label={t("plugins.delete")}
+                icon="trash"
+                size="sm"
+                variant="danger"
+                onPress={remove}
+              />
+            </If>
+          </View>
+        </View>
+
+        <If when={props.plugin.origin === "subscribed"}>
+          <Text class="text-[12px] text-muted-foreground">{accessLine(props.plugin.hosts)}</Text>
+        </If>
+
+        <If when={settings().length > 0}>
+          <View class="flex-row flex-wrap items-center gap-2">
+            <View class="min-w-[220px] flex-1 flex-col gap-1.5">
+              <Each of={settings()} key={(field) => field.name}>
+                {(field) => <ConfigFieldEditor pluginId={props.plugin.id} field={field()} />}
+              </Each>
+            </View>
+            <If when={canChooseHome()}>
+              <Button
+                label={t("media.choose_home_source", { name: props.plugin.name })}
+                size="sm"
+                variant="secondary"
+                onFocus={focusPrefetch}
+                onBlur={blurPrefetch}
+                onPress={() => {
+                  chooseHomeCatalog(props.plugin.id);
+                  void prefetchHomeCatalog(props.plugin);
+                }}
+              />
+            </If>
           </View>
         </If>
       </View>
@@ -409,10 +458,11 @@ function RepositoryCard(props: { url: string }) {
 
 export function PluginsPage() {
   const plugins = computed(() => listPlugins(uiLanguage()));
-  const catalogs = computed(() => catalogPlugins(uiLanguage()));
   const activeCatalog = computed(() => homeCatalog(uiLanguage()));
   const wide = () => formFactor() !== "phone";
   const phone = () => formFactor() === "phone";
+
+  cleanup(() => cancelHomePrefetch());
 
   const repositoryInput = signal("");
   const repositoryMessage = signal<string | null>(null);
@@ -444,40 +494,8 @@ export function PluginsPage() {
         <View class={`${gutterX()} ${wide() ? "flex-row items-start" : "flex-col"} ${GAP.section}`}>
           <View class={`${wide() ? "flex-1 min-w-0" : "w-full"} flex-col ${GAP.section}`}>
             <View class={`flex-col ${GAP.compact}`}>
-              <GroupTitle text={t("plugins.section.home")} />
-              <Card padded>
-                <View class={`flex-col ${GAP.compact}`}>
-                  <If
-                    when={activeCatalog()?.name ?? null}
-                    else={<Text class="text-[14px] text-muted-foreground">{t("plugins.home.none")}</Text>}
-                  >
-                    {(name) => <Text class="text-[18px] font-bold text-foreground">{name()}</Text>}
-                  </If>
-                  <Text class="text-[13px] text-muted-foreground">{t("plugins.home.hint")}</Text>
-                  <If when={catalogs().length > 1}>
-                    <View class="flex-row flex-wrap items-center gap-2">
-                      <Each of={catalogs()} key={(plugin) => plugin.id}>
-                        {(plugin) => (
-                          <Button
-                            label={plugin().name}
-                            size="sm"
-                            variant={activeCatalog()?.id === plugin().id ? "primary" : "secondary"}
-                            onPress={() => {
-                              chooseHomeCatalog(plugin().id);
-                              void prefetchHomeCatalog(plugin());
-                            }}
-                          />
-                        )}
-                      </Each>
-                    </View>
-                  </If>
-                </View>
-              </Card>
-            </View>
-
-            <View class={`flex-col ${GAP.compact}`}>
               <GroupTitle text={t("plugins.section.installed")} />
-              <View class={`flex-col ${GAP.element}`}>
+              <View class={`flex-col ${GAP.compact}`}>
                 <Each of={plugins()} key={(plugin) => plugin.id}>
                   {(plugin) => <PluginCard plugin={plugin()} activeId={activeCatalog()?.id ?? ""} />}
                 </Each>
@@ -497,7 +515,7 @@ export function PluginsPage() {
                       repositoryInput.set(value);
                       repositoryMessage.set(null);
                     }}
-                    class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                    class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
                   />
                   <Button label={t("plugins.repo.add")} icon="plus" variant="primary" onPress={submitRepository} />
                   <If when={repositoryMessage()}>

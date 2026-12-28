@@ -5,8 +5,8 @@
 // @version     9
 // @api         2
 // @provides    source catalog
-// @description 苹果 CMS 采集接口（V10 / V8，JSON / XML / 海洋 xmlsea，UTF-8 / GBK；兼容海洋、飞飞、马克斯、赞片、赤兔等 CMS 资源站）；可作为播放源，也可导入的 TVBox 站点作为首页目录
-// @description:en The Apple CMS (MacCMS) collection API (V10 / V8, JSON / XML / Ocean xmlsea, UTF-8 / GBK; also Ocean, Feifei, Max, Zanpian, Chitu and other CMS sites); each site is added as a playback source
+// @description 苹果 CMS 采集接口，兼容常见 CMS 资源站
+// @description:en Apple CMS collection API compatible with common CMS sites
 // @hosts       *
 // @field       api url 接口地址
 // @field:en    api API address

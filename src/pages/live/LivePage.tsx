@@ -2,7 +2,7 @@
 // Layout: a player + channel browser; wide screens put groups/channels in a left column, phones show the
 // player on top and grouped channels below. Playback uses the native player with `live: true` so seek and
 // watch-progress history stay disabled.
-import { computed, effect, List, lifecycle, resource, signal, Text, View, Scroll } from "nsh";
+import { computed, effect, List, lifecycle, resource, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import type { PlayMedia } from "ntv-player";
 import type { LiveChannel, LivePlaylist } from "ntv-native";
@@ -343,19 +343,17 @@ export function LivePage() {
         onChange={({ value }) => query.set(value)}
         class="w-full rounded-xl bg-secondary px-3 py-2 text-[14px] text-foreground"
       />
-      <Scroll horizontal class="w-full" scrollbar={false}>
-        <View class="flex-row gap-1.5">
-          <Each of={groups()} key={(group) => group}>
-            {(group) => (
-              <GroupChip
-                label={groupLabel(group())}
-                active={activeGroup() === group()}
-                onPress={() => chooseGroup(group())}
-              />
-            )}
-          </Each>
-        </View>
-      </Scroll>
+      <View class="flex-row flex-wrap gap-1.5">
+        <Each of={groups()} key={(group) => group}>
+          {(group) => (
+            <GroupChip
+              label={groupLabel(group())}
+              active={activeGroup() === group()}
+              onPress={() => chooseGroup(group())}
+            />
+          )}
+        </Each>
+      </View>
     </View>
   );
 

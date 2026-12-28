@@ -1,12 +1,11 @@
 // A top-navigation content channel declared by the current catalog plugin:
 // - `channel.list` → Catalog.list() poster grid with paging
 // - `channel.page` → Catalog.page() declarative page (topic/channel/campaign templates)
-import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, effect, signal, Text, untracked, View } from "nsh";
 import type { Media } from "ntv-native";
-import { EndOfList } from "../../components/EndOfList";
-import { MediaPoster } from "../../components/MediaPoster";
+import { Button, Empty, gutterX } from "../../components/ui";
 import { PosterGridSkeleton } from "../../components/PosterGridSkeleton";
-import { Button, Empty, formFactor, GAP, gutterX, Pressable, Spinner, TabBarSpacer } from "../../components/ui";
+import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { homeCatalog, loadCatalogList } from "../../core/plugins";
@@ -27,8 +26,6 @@ export function ChannelPage(props: { channel: ChannelId }) {
   const catalog = computed(() => homeCatalog(uiLanguage()));
   const state = signal<ChannelState>({ items: [], hasMore: false, loading: false, error: null, loaded: false });
   const pageNumber = signal(1);
-  const viewportH = signal(0);
-  const contentH = signal(0);
 
   let controller: AbortController | null = null;
   let generation = 0;
@@ -88,13 +85,6 @@ export function ChannelPage(props: { channel: ChannelId }) {
     if (state().loading || state().error !== null || !state().hasMore) return;
     void load(pageNumber() + 1, false);
   };
-  const handleScroll = (event: { offset: { y: number }; contentSize: { height: number }; size: { height: number } }) => {
-    const remaining = event.contentSize.height - (event.offset.y + event.size.height);
-    if (remaining <= 320) loadMore();
-  };
-  const handleMetrics = () => {
-    if (contentH() > 0 && viewportH() > 0 && contentH() - viewportH() <= 320) loadMore();
-  };
   const title = () => def()?.title ?? t("channels.title");
 
   return (
@@ -104,100 +94,65 @@ export function ChannelPage(props: { channel: ChannelId }) {
       </If>
 
       <If when={!pageId()}>
-        <Scroll
-          class="flex-1"
-          onScroll={handleScroll}
-          onLayout={({ bounds }) => {
-            viewportH.set(bounds.size.height);
-            handleMetrics();
-          }}
-          scrollEventThrottle={100}
-        >
-          <View
-            class={`flex-1 ${GAP.section} py-4`}
-            onLayout={({ bounds }) => {
-              contentH.set(bounds.size.height);
-              handleMetrics();
-            }}
-          >
-            <View class={`flex-row items-center justify-between ${gutterX()}`}>
-              <Text class="text-[27px] font-bold text-foreground">{title()}</Text>
-              <If when={catalog()?.name ?? null}>
-                {(name) => <Text class="text-[13px] text-muted-foreground">{name()}</Text>}
-              </If>
-            </View>
+        <View class="min-h-0 flex-1 flex-col">
+          <View class={`flex-row items-center justify-between ${gutterX()} pb-2 pt-4`}>
+            <Text class="text-[27px] font-bold text-foreground">{title()}</Text>
+            <If when={catalog()?.name ?? null}>
+              {(name) => <Text class="text-[13px] text-muted-foreground">{name()}</Text>}
+            </If>
+          </View>
 
-            <If
-              when={!catalog()}
-              else={
-                <If when={!def() || !listId()}>
-                  <Empty icon="film" title={t("channels.unsupported")}>
-                    <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
-                  </Empty>
-                </If>
-              }
-            >
-              <Empty icon="film" title={t("plugins.home.none")}>
-                <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
-              </Empty>
+          <If
+            when={!catalog()}
+            else={
+              <If when={!def() || !listId()}>
+                <Empty icon="film" title={t("channels.unsupported")}>
+                  <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
+                </Empty>
+              </If>
+            }
+          >
+            <Empty icon="film" title={t("plugins.home.none")}>
+              <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
+            </Empty>
+          </If>
+
+          <If when={!!catalog() && !!def() && !!listId()}>
+            <If when={state().loading && state().items.length === 0}>
+              <PosterGridSkeleton />
             </If>
 
-            <If when={!!catalog() && !!def() && !!listId()}>
-              <If when={state().loading && state().items.length === 0}>
-                <PosterGridSkeleton />
-              </If>
-
-              <If when={state().error !== null && state().items.length === 0}>
+            <If when={state().error !== null && state().items.length === 0}>
+              <View class="flex-1 items-center justify-center">
                 <Empty icon="alert" title={t("common.load_failed")} description={state().error ?? undefined}>
                   <Button label={t("common.retry")} variant="secondary" onPress={retry} />
                 </Empty>
-              </If>
-
-              <If when={state().loaded && state().error === null && state().items.length === 0}>
-                <Empty icon="film" title={t("channels.empty")} />
-              </If>
-
-              <If when={state().items.length > 0}>
-                <View class={`flex-row flex-wrap ${GAP.element} ${gutterX()}`}>
-                  <Each of={state().items} key={(item) => item.id}>
-                    {(item) => (
-                      <Pressable
-                        onPress={() => {
-                          const p = catalog();
-                          if (p) nav.openDetail(p.id, item().id, item().title);
-                        }}
-                        accessibilityLabel={item().title}
-                        class="rounded-(--radius)"
-                      >
-                        <MediaPoster media={item()} />
-                      </Pressable>
-                    )}
-                  </Each>
-                </View>
-              </If>
-
-              <If when={state().hasMore && state().loading && state().items.length > 0}>
-                <View class="flex-row items-center justify-center gap-2 py-6">
-                  <Spinner size="sm" tone="muted" />
-                  <Text class="text-[12px] text-muted-foreground">{t("common.loading")}</Text>
-                </View>
-              </If>
-
-              <If when={state().loaded && !state().hasMore && state().error === null && state().items.length > 0}>
-                <EndOfList />
-              </If>
-
-              <If when={state().error !== null && state().items.length > 0}>
-                <View class={`${gutterX()} pb-6`}>
-                  <Button label={t("common.retry")} variant="secondary" onPress={retry} />
-                </View>
-              </If>
+              </View>
             </If>
-          </View>
-          <If when={formFactor() === "phone"}>
-            <TabBarSpacer />
+
+            <If when={state().loaded && state().error === null && state().items.length === 0}>
+              <View class="flex-1 items-center justify-center">
+                <Empty icon="film" title={t("channels.empty")} />
+              </View>
+            </If>
+
+            <If when={state().items.length > 0}>
+              <VirtualPosterGrid
+                items={state().items}
+                onOpen={(item) => {
+                  const p = catalog();
+                  if (p) nav.openDetail(p.id, item.id, item.title);
+                }}
+                onLoadMore={loadMore}
+                loading={state().loading}
+                hasMore={state().hasMore}
+                error={state().error}
+                onRetry={retry}
+                showEnd
+              />
+            </If>
           </If>
-        </Scroll>
+        </View>
       </If>
     </>
   );

@@ -87,6 +87,8 @@ const ICON_BUTTON_SIZE: Record<ButtonSize, { frame: string; icon: IconSize; heig
 export interface ButtonProps {
   label: string;
   onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** The icon before the label. */
@@ -151,6 +153,8 @@ export function Button(props: ButtonProps) {
         dismissKeyboard();
         props.onPress();
       }}
+      onFocusIn={props.onFocus}
+      onFocusOut={props.onBlur}
       class={`flex-row items-center justify-center overflow-hidden rounded-full ${focusRingClass()} disabled:opacity-40 ${showBusy() ? "opacity-60" : ""} ${variant() === "glass" ? glassSurfaceClass() : ""} ${FRAME[variant()]} ${size().frame} ${props.class ?? ""}`}
       style={buttonSurfaceStyle(variant() === "glass")}
       activeStyle={buttonActiveStyle(variant() === "glass")}

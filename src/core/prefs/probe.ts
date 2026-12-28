@@ -1,5 +1,5 @@
-// Whether to probe TVBox/MacCMS catalog channels and home rows before showing them, so empty or
-// failing categories are hidden instead of leading to "load failed" pages.
+// Whether to probe catalog channels and home rows for every home source before showing them, so
+// empty or failing categories are hidden instead of leading to "load failed" pages.
 import { persisted } from "../store/persist";
 
 export const CATALOG_PROBE_STORAGE_KEY = "ntv.catalog-probe.v1";

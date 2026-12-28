@@ -21,13 +21,17 @@ import type { PluginInfo } from "../../core/plugins";
 import {
   createPlaybackSource,
   deletePlaybackSource,
+  deleteTvBoxTopic,
   importTvBoxConfig,
   playbackSources,
   sourcePlugin,
   sourcePlugins,
+  tvboxTopics,
   type PlaybackSourceRecord,
   type TvBoxImportResult,
+  type TvBoxTopicRecord,
 } from "../../core/sources";
+import { nav } from "../../router";
 
 function FieldEditor(props: { pluginId: string; field: ConfigField; value: string; onChange: (next: string) => void }) {
   return (
@@ -149,11 +153,24 @@ export function SourcesPage(props: { onBack?: () => void }) {
       const result = await importTvBoxConfig(target, uiLanguage());
       tvboxResult.set(result);
       if (result.added > 0) tvboxUrl.set("");
+      if (result.topicId) nav.openTvBoxTopic(result.topicId);
     } catch (e) {
       tvboxError.set(t("sources.tvbox_failed", { reason: errorMessage(e) }));
     } finally {
       tvboxBusy.set(false);
     }
+  }
+
+  async function removeTopic(topic: TvBoxTopicRecord) {
+    const picked = await AlertDialog.show({
+      title: t("sources.tvbox_topic_delete_confirm", { name: topic.name }),
+      description: t("sources.tvbox_topic_delete_description"),
+      actions: [
+        { id: "cancel", label: t("common.cancel"), role: "cancel" },
+        { id: "delete", label: t("common.delete"), role: "destructive" },
+      ],
+    });
+    if (picked.action === "delete") deleteTvBoxTopic(topic.id);
   }
 
   async function remove(record: PlaybackSourceRecord) {
@@ -184,6 +201,40 @@ export function SourcesPage(props: { onBack?: () => void }) {
         <View class={`${gutterX()} ${wide() ? "flex-row items-start" : "flex-col"} ${GAP.section}`}>
           {/* configured sources */}
           <View class={`${wide() ? "flex-1 min-w-0" : "w-full"} flex-col ${GAP.compact}`}>
+            <If when={tvboxTopics().length > 0}>
+              <View class={`flex-col ${GAP.compact}`}>
+                <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("sources.tvbox_topics")}</Text>
+                <Each of={tvboxTopics()} key={(topic) => topic.id}>
+                  {(topic) => (
+                    <Card padded>
+                      <View class="flex-row items-center gap-3">
+                        <View class="min-w-0 flex-1 flex-col gap-0.5">
+                          <Text class="text-[15px] font-semibold text-foreground line-clamp-1">{topic().name}</Text>
+                          <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                            {topic().hasLive
+                              ? t("sources.tvbox_topic_live", { count: topic().lives.length })
+                              : t("sources.tvbox_topic_no_live")}
+                          </Text>
+                        </View>
+                        <Button
+                          label={t("sources.tvbox_topic_open")}
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => nav.openTvBoxTopic(topic().id)}
+                        />
+                        <Button
+                          label={t("sources.delete")}
+                          icon="trash"
+                          size="sm"
+                          variant="danger"
+                          onPress={() => void removeTopic(topic())}
+                        />
+                      </View>
+                    </Card>
+                  )}
+                </Each>
+              </View>
+            </If>
             <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("sources.title")}</Text>
             <If
               when={playbackSources().length > 0}
@@ -328,6 +379,23 @@ export function SourcesPage(props: { onBack?: () => void }) {
                               names: result().failed.slice(0, 3).map((item) => item.name).join("、"),
                             })}
                           </Text>
+                        </If>
+                        <If when={result().hasLive}>
+                          <Text class="text-[12px] text-muted-foreground">
+                            {t("sources.tvbox_topic_live", { count: result().liveCount })}
+                          </Text>
+                        </If>
+                        <If when={result().topicId}>
+                          {(topicId) => (
+                            <View class="pt-1">
+                              <Button
+                                label={t("sources.tvbox_topic_open")}
+                                size="sm"
+                                variant="primary"
+                                onPress={() => nav.openTvBoxTopic(topicId())}
+                              />
+                            </View>
+                          )}
                         </If>
                       </View>
                     )}

@@ -16,7 +16,7 @@ const PLUGIN_SOURCE = [
   "export const catalog = {",
   "  home() {",
   "    return [",
-  "      { id: 'hot', title: '热门演示', layout: 'posters', list: 'hot', items: [{ id: 'hot/1', kind: 'movie', title: '演示电影' }] },",
+  "      { id: 'hot', title: '热门演示', layout: 'posters', list: 'hot', items: [{ id: 'hot/1', kind: 'movie', title: '演示电影' }, { id: 'hot/2', kind: 'movie', title: '热门新片' }] },",
   "      { id: 'entries', title: '入口', layout: 'tiles', items: [{ title: '专题演示', icon: 'sparkles', page: 'topic:demo' }] },",
   "    ];",
   "  },",

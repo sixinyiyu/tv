@@ -2,7 +2,8 @@
 //!
 //! Fetches config URLs concurrently through the app's HTTP stack (following redirects, with the
 //! host's request timeout), parses JSONC, expands top-level `urls` stores, keeps only MacCMS
-//! `type: 0/1` sites with an HTTP(S) API, and de-duplicates them by normalized API URL.
+//! `type: 0/1` sites with an HTTP(S) API, extracts lightweight `lives` entry metadata without
+//! fetching any live playlist, and de-duplicates sites/lives by normalized URL.
 
 use std::{
     collections::{HashSet, VecDeque},
@@ -37,6 +38,21 @@ pub struct TvBoxSite {
     pub kind: u32,
 }
 
+/// One TVBox `lives[]` entry: playlist metadata only, never fetched during config import.
+#[derive(Debug, Clone, PartialEq, Eq, JsObject, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TvBoxLive {
+    pub name: String,
+    pub url: String,
+    #[prop(rename = "type")]
+    #[serde(rename = "type")]
+    pub kind: u32,
+    pub ua: Option<String>,
+    pub epg: Option<String>,
+    pub logo: Option<String>,
+    pub player_type: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, JsObject, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TvBoxStoreFailure {
@@ -57,6 +73,8 @@ pub struct TvBoxProbe {
 #[serde(rename_all = "camelCase")]
 pub struct TvBoxFetchResult {
     pub sites: Vec<TvBoxSite>,
+    pub lives: Vec<TvBoxLive>,
+    pub has_live: bool,
     pub stores: usize,
     pub skipped: usize,
     pub total: usize,
@@ -88,7 +106,8 @@ impl TvBox {
         .await?
     }
 
-    /// Downloads a TVBox single/multi-store config and returns only normalized `type: 0/1` sites.
+    /// Downloads a TVBox single/multi-store config and returns normalized `type: 0/1` sites plus
+    /// lightweight `lives` metadata. Live playlist URLs are never requested here.
     pub async fn fetch_sites(url: String) -> Result<TvBoxFetchResult, String> {
         let start = url.trim().to_owned();
         if !is_http_url(&start) {
@@ -120,7 +139,7 @@ fn error_text(error: crate::infrastructure::http::HttpError) -> String {
     error.to_string()
 }
 
-async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<String, String> {
+async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<(String, String), String> {
     let mut current = start.trim().to_owned();
     for _ in 0..=MAX_REDIRECTS {
         let reply = fetcher
@@ -152,13 +171,13 @@ async fn fetch_text(fetcher: Rc<dyn Fetcher>, start: &str) -> Result<String, Str
             return Err("config_too_large".to_owned());
         }
         if let Some(text) = extract_image_config(&reply.body) {
-            return Ok(text);
+            return Ok((text, current));
         }
         let text = String::from_utf8_lossy(&reply.body).into_owned();
         if text.trim().is_empty() {
             return Err("empty_config".to_owned());
         }
-        return Ok(text);
+        return Ok((text, current));
     }
     Err("too_many_redirects".to_owned())
 }
@@ -301,6 +320,7 @@ fn parse_jsonc(text: &str) -> Result<Value, String> {
 #[derive(Default)]
 struct Extracted {
     sites: Vec<TvBoxSite>,
+    lives: Vec<TvBoxLive>,
     stores: Vec<String>,
     skipped: usize,
     total: usize,
@@ -313,7 +333,96 @@ fn api_host(api: &str) -> String {
         .unwrap_or_else(|| "TVBox".to_owned())
 }
 
-fn extract_config(raw: &Value) -> Extracted {
+fn string_field(obj: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+    obj.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+}
+
+fn scalar_field(obj: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+    match obj.get(key)? {
+        Value::String(value) => {
+            let trimmed = value.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_owned())
+        }
+        Value::Number(value) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+fn resolve_live_url(base: Option<&Url>, raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let parsed = match Url::parse(trimmed) {
+        Ok(url) => url,
+        Err(_) => base?.join(trimmed).ok()?,
+    };
+    matches!(parsed.scheme(), "http" | "https").then(|| parsed.to_string())
+}
+
+fn canonical_live_url(raw: &str) -> String {
+    match Url::parse(raw) {
+        Ok(mut url) => {
+            url.set_fragment(None);
+            url.to_string()
+        }
+        Err(_) => raw.trim().to_owned(),
+    }
+}
+
+fn extract_lives(raw: &Value, base: Option<&Url>, out: &mut Extracted) {
+    let Some(lives) = raw.get("lives").and_then(Value::as_array) else {
+        return;
+    };
+    for entry in lives {
+        let Some(live) = entry.as_object() else {
+            continue;
+        };
+        let Some(url) = live
+            .get("url")
+            .and_then(Value::as_str)
+            .and_then(|value| resolve_live_url(base, value))
+        else {
+            continue;
+        };
+        let kind = live
+            .get("type")
+            .and_then(|value| {
+                value
+                    .as_u64()
+                    .and_then(|number| u32::try_from(number).ok())
+                    .or_else(|| {
+                        value
+                            .as_str()
+                            .and_then(|text| text.trim().parse::<u32>().ok())
+                    })
+            })
+            .unwrap_or(0);
+        let raw_name = string_field(live, "name")
+            .or_else(|| {
+                Url::parse(&url)
+                    .ok()
+                    .and_then(|parsed| parsed.host_str().map(str::to_owned))
+            })
+            .unwrap_or_else(|| "TVBox".to_owned());
+        let name: String = raw_name.chars().take(80).collect();
+        out.lives.push(TvBoxLive {
+            name,
+            url,
+            kind,
+            ua: string_field(live, "ua"),
+            epg: string_field(live, "epg"),
+            logo: string_field(live, "logo"),
+            player_type: scalar_field(live, "playerType"),
+        });
+    }
+}
+
+fn extract_config(raw: &Value, base: Option<&Url>) -> Extracted {
     let mut out = Extracted::default();
     if let Some(urls) = raw.get("urls").and_then(Value::as_array) {
         for entry in urls {
@@ -327,47 +436,47 @@ fn extract_config(raw: &Value) -> Extracted {
             }
         }
     }
-    let Some(sites) = raw.get("sites").and_then(Value::as_array) else {
-        return out;
-    };
-    for entry in sites {
-        out.total += 1;
-        let Some(site) = entry.as_object() else {
-            out.skipped += 1;
-            continue;
-        };
-        let kind = site.get("type").and_then(|v| {
-            v.as_u64()
-                .and_then(|n| u32::try_from(n).ok())
-                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u32>().ok()))
-        });
-        if !matches!(kind, Some(0 | 1)) {
-            out.skipped += 1;
-            continue;
+    if let Some(sites) = raw.get("sites").and_then(Value::as_array) {
+        for entry in sites {
+            out.total += 1;
+            let Some(site) = entry.as_object() else {
+                out.skipped += 1;
+                continue;
+            };
+            let kind = site.get("type").and_then(|v| {
+                v.as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u32>().ok()))
+            });
+            if !matches!(kind, Some(0 | 1)) {
+                out.skipped += 1;
+                continue;
+            }
+            let api = site
+                .get("api")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if !is_http_url(api) {
+                out.skipped += 1;
+                continue;
+            }
+            let raw_name = site
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| api_host(api));
+            let name: String = raw_name.chars().take(80).collect();
+            out.sites.push(TvBoxSite {
+                name,
+                api: api.to_owned(),
+                kind: kind.unwrap_or(1),
+            });
         }
-        let api = site
-            .get("api")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .unwrap_or("");
-        if !is_http_url(api) {
-            out.skipped += 1;
-            continue;
-        }
-        let raw_name = site
-            .get("name")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| api_host(api));
-        let name: String = raw_name.chars().take(80).collect();
-        out.sites.push(TvBoxSite {
-            name,
-            api: api.to_owned(),
-            kind: kind.unwrap_or(1),
-        });
     }
+    extract_lives(raw, base, &mut out);
     out
 }
 
@@ -404,9 +513,10 @@ fn canonical_api(raw: &str) -> String {
 }
 
 async fn fetch_and_parse(fetcher: Rc<dyn Fetcher>, url: String) -> Result<Extracted, String> {
-    let text = fetch_text(fetcher, &url).await?;
+    let (text, final_url) = fetch_text(fetcher, &url).await?;
     let raw = parse_jsonc(&text)?;
-    Ok(extract_config(&raw))
+    let base = Url::parse(&final_url).ok();
+    Ok(extract_config(&raw, base.as_ref()))
 }
 
 fn normalize_api(raw: &str) -> Result<String, String> {
@@ -483,7 +593,7 @@ async fn probe_one(fetcher: Rc<dyn Fetcher>, base: &str, id: String) -> TvBoxPro
     for action in ["videolist", "detail"] {
         let url = list_query(base, action, &id);
         match fetch_text(fetcher.clone(), &url).await {
-            Ok(text) => match has_items(&text) {
+            Ok((text, _)) => match has_items(&text) {
                 Ok(true) => {
                     return TvBoxProbe {
                         id,
@@ -532,6 +642,7 @@ async fn fetch_sites_inner(
     let mut queue = VecDeque::from([start.clone()]);
     let mut visited: HashSet<String> = HashSet::new();
     let mut raw_sites: Vec<TvBoxSite> = Vec::new();
+    let mut raw_lives: Vec<TvBoxLive> = Vec::new();
     let mut store_failures: Vec<TvBoxStoreFailure> = Vec::new();
     let mut stores = 0usize;
     let mut skipped = 0usize;
@@ -565,6 +676,7 @@ async fn fetch_sites_inner(
                     total += extracted.total;
                     skipped += extracted.skipped;
                     raw_sites.extend(extracted.sites);
+                    raw_lives.extend(extracted.lives);
                     for next in extracted.stores {
                         if !visited.contains(&next) && visited.len() + queue.len() < MAX_CONFIGS {
                             queue.push_back(next);
@@ -588,8 +700,17 @@ async fn fetch_sites_inner(
             sites.push(site);
         }
     }
+    let mut seen_lives = HashSet::new();
+    let mut lives = Vec::new();
+    for live in raw_lives {
+        if seen_lives.insert(canonical_live_url(&live.url)) {
+            lives.push(live);
+        }
+    }
     Ok(TvBoxFetchResult {
         sites,
+        has_live: !lives.is_empty(),
+        lives,
         stores,
         skipped,
         total,
@@ -653,7 +774,7 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let extracted = extract_config(&raw);
+        let extracted = extract_config(&raw, None);
         assert_eq!(extracted.stores, ["https://example.com/store.json"]);
         assert_eq!(extracted.sites.len(), 2);
         assert_eq!(extracted.sites[0].kind, 0);
@@ -662,6 +783,37 @@ mod tests {
             "http://b.example/api.php/provide/vod"
         );
         assert_eq!((extracted.total, extracted.skipped), (4, 2));
+    }
+
+    #[test]
+    fn extracts_lives_metadata_without_fetching_playlists() {
+        let raw = parse_jsonc(
+            r#"{
+              "lives": [
+                {"name": "甲", "type": 0, "url": "./libs/tv/a.txt", "ua": " okhttp ", "epg": "https://epg/?c={name}", "logo": "https://logo/{name}.png", "playerType": 1},
+                {"name": "乙", "type": "0", "url": "https://b.example/tv.m3u"},
+                {"name": "坏", "type": 0, "url": "mitv://unsupported"},
+                {"name": "缺地址", "type": 0},
+              ],
+            }"#,
+        )
+        .unwrap();
+        let base = Url::parse("https://a.example/box/m.json").unwrap();
+        let extracted = extract_config(&raw, Some(&base));
+        assert_eq!(extracted.lives.len(), 2);
+        assert_eq!(extracted.lives[0].name, "甲");
+        assert_eq!(
+            extracted.lives[0].url,
+            "https://a.example/box/libs/tv/a.txt"
+        );
+        assert_eq!(extracted.lives[0].kind, 0);
+        assert_eq!(extracted.lives[0].ua.as_deref(), Some("okhttp"));
+        assert_eq!(extracted.lives[0].player_type.as_deref(), Some("1"));
+        assert_eq!(extracted.lives[1].url, "https://b.example/tv.m3u");
+        assert_eq!(
+            canonical_live_url("https://b.example/tv.m3u#frag"),
+            "https://b.example/tv.m3u"
+        );
     }
 
     #[test]

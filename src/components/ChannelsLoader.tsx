@@ -3,7 +3,7 @@
 // (reloading when the home source plugin or its settings change).
 import { computed, effect, resource, View } from "nsh";
 import { uiLanguage } from "../core/i18n";
-import { homeCatalog, isTvBoxCatalog, loadCatalogChannels, pluginConfigOf, probeTvBoxLists } from "../core/plugins";
+import { homeCatalog, loadCatalogChannels, pluginConfigOf, probeCatalogChannels } from "../core/plugins";
 import { probeCatalogPref, setPluginChannels } from "../core/prefs";
 
 export function ChannelsLoader() {
@@ -17,19 +17,14 @@ export function ChannelsLoader() {
     const plugin = homeCatalog(uiLanguage());
     if (!plugin) return [];
     try {
-      let channels = await loadCatalogChannels(plugin, info.signal);
-      if (input.probe && isTvBoxCatalog(plugin)) {
-        const ids = [...new Set(channels.map((channel) => (channel.list == null ? "" : String(channel.list))).filter(Boolean))];
-        try {
-          const probed = await probeTvBoxLists(plugin, ids);
-          if (probed) {
-            channels = channels.filter((channel) => channel.list == null || probed.get(String(channel.list)) === true);
-          }
-        } catch {
-          // Keep the declared channels when probing itself is unavailable.
-        }
+      const channels = await loadCatalogChannels(plugin, info.signal);
+      if (!input.probe) return channels;
+      try {
+        return await probeCatalogChannels(plugin, channels, info.signal);
+      } catch {
+        // Keep the declared channels when probing itself is unavailable.
+        return channels;
       }
-      return channels;
     } catch {
       return [];
     }

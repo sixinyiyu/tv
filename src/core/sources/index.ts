@@ -14,6 +14,16 @@ import {
   removePlaybackSource,
   type PlaybackSourceRecord,
 } from "./store";
+import {
+  detachSourceFromTvBoxTopics,
+  findTvBoxTopic,
+  findTvBoxTopicByUrl,
+  removeTvBoxTopic,
+  saveTvBoxTopic,
+  tvboxTopics,
+  type TvBoxLiveEntry,
+  type TvBoxTopicRecord,
+} from "./tvbox-topic";
 
 export {
   SOURCES_STORAGE_KEY,
@@ -23,17 +33,18 @@ export {
   removePlaybackSource,
   type PlaybackSourceRecord,
 } from "./store";
+export { canonicalTvBoxApi } from "./tvbox";
 export {
-  canonicalTvBoxApi,
-  extractTvBoxConfig,
-  fetchTvBoxSites,
-  parseTvBoxConfig,
-  stripJsonComments,
-  stripTrailingCommas,
-  type TvBoxFetchResult,
-  type TvBoxParseResult,
-  type TvBoxSite,
-} from "./tvbox";
+  TVBOX_TOPICS_STORAGE_KEY,
+  detachSourceFromTvBoxTopics,
+  findTvBoxTopic,
+  findTvBoxTopicByUrl,
+  removeTvBoxTopic,
+  saveTvBoxTopic,
+  tvboxTopics,
+  type TvBoxLiveEntry,
+  type TvBoxTopicRecord,
+} from "./tvbox-topic";
 
 /** Plugins that provide the `source` extension point (built-in MacCMS / WebDAV and remote ones). */
 export function sourcePlugins(language: string): PluginInfo[] {
@@ -52,6 +63,39 @@ function nextSourceId(): string {
   return id;
 }
 
+let topicSeed = 1;
+
+function nextTopicId(): string {
+  return `tvbox-topic-${Date.now().toString(36)}-${topicSeed++}`;
+}
+
+function topicNameFromUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const last = parsed.pathname.split("/").filter(Boolean).pop();
+    if (last) {
+      const decoded = decodeURIComponent(last).replace(/\.(json|jsonc)$/i, "").trim();
+      if (decoded) return decoded.slice(0, 80);
+    }
+    return parsed.host || "TVBox";
+  } catch {
+    return "TVBox";
+  }
+}
+
+function liveEntriesOf(plan: Awaited<ReturnType<typeof TvBox.fetchSites>>): TvBoxLiveEntry[] {
+  return plan.lives.map((live, index) => ({
+    id: `live-${index + 1}`,
+    name: live.name.trim() || `直播 ${index + 1}`,
+    url: live.url,
+    kind: live.type,
+    ...(live.ua ? { ua: live.ua } : {}),
+    ...(live.epg ? { epg: live.epg } : {}),
+    ...(live.logo ? { logo: live.logo } : {}),
+    ...(live.playerType ? { playerType: live.playerType } : {}),
+  }));
+}
+
 export interface TvBoxImportResult {
   added: number;
   duplicates: number;
@@ -60,13 +104,16 @@ export interface TvBoxImportResult {
   total: number;
   stores: number;
   storeFailures: { url: string; reason: string }[];
+  topicId: string | null;
+  hasLive: boolean;
+  liveCount: number;
 }
 
 /**
  * Imports a TVBox single/multi-store config: only type 0/1 sites are kept, converted into built-in
- * MacCMS playback sources, and existing sources are skipped by canonical API. Sources are added
- * immediately (connections are checked lazily when a title is matched/played), so importing a
- * multi-store config does not block on dozens of network timeouts.
+ * MacCMS playback sources, and existing sources are skipped by canonical API. Live playlist
+ * metadata is persisted as a TVBox topic immediately; playlists are never fetched here, so the
+ * import does not wait on live sources.
  */
 export async function importTvBoxConfig(
   url: string,
@@ -75,35 +122,59 @@ export async function importTvBoxConfig(
 ): Promise<TvBoxImportResult> {
   const plugin = sourcePlugins(language).find((entry) => entry.id === "maccms");
   if (!plugin) throw new Error("apple_cms_plugin_missing");
-  const plan = await TvBox.fetchSites(url);
-  const existing = new Set(
-    playbackSources()
-      .filter((source) => source.pluginId === plugin.id)
-      .map((source) => canonicalTvBoxApi(source.config.api ?? "")),
-  );
+  const configUrl = url.trim();
+  const plan = await TvBox.fetchSites(configUrl);
+  const existingByKey = new Map<string, string>();
+  for (const source of playbackSources()) {
+    if (source.pluginId !== plugin.id) continue;
+    const key = canonicalTvBoxApi(source.config.api ?? "");
+    if (!existingByKey.has(key)) existingByKey.set(key, source.id);
+  }
   let duplicates = 0;
-  const pending: { name: string; api: string }[] = [];
+  const pending: { key: string; name: string; api: string }[] = [];
+  const sourceIds: string[] = [];
   for (const site of plan.sites) {
     const key = canonicalTvBoxApi(site.api);
-    if (existing.has(key)) {
+    const existingId = existingByKey.get(key);
+    if (existingId) {
       duplicates++;
+      sourceIds.push(existingId);
       continue;
     }
-    existing.add(key);
-    pending.push(site);
+    pending.push({ key, name: site.name, api: site.api });
   }
   let added = 0;
   const failed: { name: string; reason: string }[] = [];
   for (const site of pending) {
     if (signal?.aborted) break;
+    const id = nextSourceId();
     addPlaybackSource({
-      id: nextSourceId(),
+      id,
       pluginId: plugin.id,
       name: site.name.trim() || plugin.name,
       config: { api: site.api },
       addedAt: Date.now(),
     });
+    existingByKey.set(site.key, id);
+    sourceIds.push(id);
     added++;
+  }
+  const lives = liveEntriesOf(plan);
+  const hasLive = plan.hasLive || lives.length > 0;
+  const existingTopic = findTvBoxTopicByUrl(configUrl);
+  let topicId: string | null = null;
+  if (existingTopic || sourceIds.length > 0 || hasLive) {
+    topicId = existingTopic?.id ?? nextTopicId();
+    const topic: TvBoxTopicRecord = {
+      id: topicId,
+      name: existingTopic?.name ?? topicNameFromUrl(configUrl),
+      configUrl,
+      importedAt: Date.now(),
+      hasLive,
+      sourceIds: [...new Set(sourceIds)],
+      lives,
+    };
+    saveTvBoxTopic(topic);
   }
   return {
     added,
@@ -113,6 +184,9 @@ export async function importTvBoxConfig(
     total: plan.total,
     stores: plan.stores,
     storeFailures: plan.storeFailures,
+    topicId,
+    hasLive,
+    liveCount: lives.length,
   };
 }
 
@@ -126,11 +200,22 @@ export function deletePlaybackSource(id: string): void {
   if (!record) return;
   const virtualCatalogId = `tvbox:${id}`;
   removePlaybackSource(id);
+  detachSourceFromTvBoxTopics(id);
   removeHomeCache(virtualCatalogId);
   removeHistoryByPlugin(virtualCatalogId);
   if (homeCatalogPref() === virtualCatalogId) setHomeCatalogPref("");
   const active = playbackSession();
   if (active?.items.some((item) => item.sourceId === id)) clearPlayback();
+}
+
+/** Deletes a TVBox topic and its still-referenced playback sources. */
+export function deleteTvBoxTopic(topicId: string): void {
+  const topic = findTvBoxTopic(topicId);
+  if (!topic) return;
+  removeTvBoxTopic(topicId);
+  for (const sourceId of topic.sourceIds) {
+    if (!tvboxTopics().some((item) => item.sourceIds.includes(sourceId))) deletePlaybackSource(sourceId);
+  }
 }
 
 /** Validates a new source instance (test connection) and saves it when it passes. */

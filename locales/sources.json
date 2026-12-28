@@ -127,5 +127,53 @@
   "sources.tvbox_failed_names": {
     "en": "Failed: %{names}…",
     "zh": "失败：%{names}…"
+  },
+  "sources.tvbox_topics": {
+    "en": "TVBox topics",
+    "zh": "TVBox 专题"
+  },
+  "sources.tvbox_topic_open": {
+    "en": "Open topic",
+    "zh": "打开专题"
+  },
+  "sources.tvbox_topic_live": {
+    "en": "%{count} live entries",
+    "zh": "%{count} 个直播入口"
+  },
+  "sources.tvbox_topic_no_live": {
+    "en": "No live entries",
+    "zh": "没有直播入口"
+  },
+  "sources.tvbox_topic_sites": {
+    "en": "Playback sites",
+    "zh": "点播站点"
+  },
+  "sources.tvbox_topic_sites_hint": {
+    "en": "Choose a site as the home catalog",
+    "zh": "选择站点作为首页目录"
+  },
+  "sources.tvbox_topic_site_open": {
+    "en": "Use as home source",
+    "zh": "设为首页源"
+  },
+  "sources.tvbox_topic_no_sites": {
+    "en": "No playback sites",
+    "zh": "没有点播站点"
+  },
+  "sources.tvbox_topic_live_hint": {
+    "en": "Live playlists load only after opening an entry",
+    "zh": "进入直播入口后才会加载直播列表"
+  },
+  "sources.tvbox_topic_missing": {
+    "en": "This TVBox topic no longer exists",
+    "zh": "这个 TVBox 专题已不存在"
+  },
+  "sources.tvbox_topic_delete_confirm": {
+    "en": "Delete TVBox topic “%{name}”?",
+    "zh": "删除 TVBox 专题“%{name}”？"
+  },
+  "sources.tvbox_topic_delete_description": {
+    "en": "Its linked playback sites and live entries are removed; global live sources are not affected.",
+    "zh": "该专题关联的点播站点和直播入口会一起删除，不影响全局直播源。"
   }
 }

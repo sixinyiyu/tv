@@ -35,7 +35,8 @@ use self::{
     protocol::{
         PendingProps, SubtitleQueue, encode_object_prop, merge_subtitles, parse_bool_arg,
         parse_capture_cover_key, parse_level_arg, parse_media_prop, parse_number_prop,
-        parse_quality_prop, parse_seek_arg, parse_select_track_arg, unwrap_subtitle_list_arg,
+        parse_quality_prop, parse_rate_arg, parse_seek_arg, parse_select_track_arg,
+        unwrap_subtitle_list_arg,
     },
     visual::VisualTree,
 };
@@ -546,6 +547,14 @@ impl NativeComponent for WindowsPlayer {
                 ));
                 let tmp_str = tmp.to_string_lossy().into_owned();
                 engine.capture_cover(key, &tmp_str);
+            }
+            "rate" | "setRate" => {
+                if let Some(rate) = parse_rate_arg(args) {
+                    self.props.rate = rate;
+                    if let Some(engine) = self.engine.as_ref() {
+                        engine.set_rate(rate);
+                    }
+                }
             }
             "volume" => {
                 if let Some(level) = parse_level_arg(args) {

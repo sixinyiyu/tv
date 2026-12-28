@@ -393,7 +393,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 | 工作流 | 触发 | 内容 |
 |---|---|---|
 | `ci.yml`（CI） | `push` 到 `feature/tv`、`pull_request`、`workflow_dispatch` | `rust`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`（4 个 `ext/*` crate）、`ntv-i18n`/`ntv-torrent` 测试；`app`：`tools/locales.mjs`、`nsh check`、`nsh build`、`nsh test`、`tools/rust-lock.mjs --check`、`tools/check-plugins.mjs`；`sdk`：构建 `ntv-plugin`、`npm ci`、Node/Bun 两套 SDK 测试 |
-| `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 `android`（3 ABI APK + `update.json`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；Windows 产物拆成 `windows-portable` 与 `windows-installer` 两个 artifact（见 5.1）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
+| `release.yml`（Release） | `push` tag `v*` 或 `workflow_dispatch` | 并行构建 Android（按 ABI 分别上传 `android-arm64-v8a` / `android-armeabi-v7a` / `android-x86_64` 三个 artifact，另有 `android-metadata` 存放 `update.json` 与 `SHA256SUMS`）、`ios`（模拟器 zip，配置签名 secret 时出 `.ipa`）、`macos`（`.app` tar.gz）、`linux`（`.tar.gz`）、`windows`（便携 zip + Inno Setup 安装包 + `latest.json`）；Windows 产物拆成 `windows-portable` 与 `windows-installer` 两个 artifact（见 5.1）；打 tag 时由 `draft` 任务汇总产物与合并 `SHA256SUMS` 并创建草稿 Release |
 
 ### 5.1 如何触发
 
@@ -416,7 +416,8 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
   - 全部 5 个平台：填 `all`（等同 `android,ios,macos,linux,windows`）
 - `mpv_windows_url`：可选，仅 Windows 构建用。Windows 打包需要 LGPL 的 `libmpv-2.dll`，默认由 `tools/mpv-windows/fetch.mjs` 从本仓库的 `mpv-windows` prerelease（没有则回退到上游 `Ackites/NTV`）下载 `ntv-libmpv-windows-x86_64.zip`；如果默认下载源不可用或想固定版本，可填一个 HTTPS 地址（`.zip`，内含 `libmpv-2.dll`；或直接是裸 `.dll`），脚本会下载并做 PE/LGPL 审计。留空走默认。
 - 手动触发的产物在各平台对应的 artifact 里，**不会创建 GitHub Release**；`draft` 任务只在 push tag 时运行：
-  - `android` / `ios` / `macos` / `linux`：对应平台的全部产物；
+  - `android-arm64-v8a` / `android-armeabi-v7a` / `android-x86_64`：每个 artifact 只包含对应 ABI 的一个 APK；`android-metadata`：`update.json`、`SHA256SUMS`；
+  - `ios` / `macos` / `linux`：对应平台的全部产物；
   - `windows-portable`：`NTV-<版本>-windows-x86_64.zip`（约 44.5 MB）、`latest.json`、`SHA256SUMS`（以及存在时的签名/说明）；
   - `windows-installer`：`NTV-<版本>-windows-x86_64-setup.exe`（约 32.5 MB）。
   - 两个 Windows 包不再打进同一个 artifact：它们本身已是压缩包，合并上传会得到一个约 76 MB 的混合 zip，按需单独下载即可。

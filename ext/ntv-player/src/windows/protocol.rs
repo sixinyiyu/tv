@@ -99,6 +99,14 @@ pub(super) fn parse_seek_arg(args: &JsonValue) -> Option<f64> {
         .filter(|s| s.is_finite())
 }
 
+/// Extracts a positive playback rate from `ref.command("rate", rate | [rate] | { rate })`.
+pub(super) fn parse_rate_arg(args: &JsonValue) -> Option<f64> {
+    args.as_f64()
+        .or_else(|| args.get(0).and_then(JsonValue::as_f64))
+        .or_else(|| args.get("rate").and_then(JsonValue::as_f64))
+        .filter(|v| v.is_finite() && *v > 0.0)
+}
+
 /// Extracts `(type, id)` from `ref.command("selectTrack", { type, id } | [{ type, id }])`.
 pub(super) fn parse_select_track_arg(args: &JsonValue) -> Option<(String, String)> {
     let payload = args.get(0).unwrap_or(args);
@@ -444,5 +452,14 @@ mod tests {
         assert!(q.take_for_load(3).unwrap().is_empty());
         q.abort_load(2); // stale abort must not cancel gen 3
         assert!(q.finish_load(3).is_some());
+    }
+    #[test]
+    fn parses_rate_command_arguments() {
+        assert_eq!(parse_rate_arg(&json!(1.5)), Some(1.5));
+        assert_eq!(parse_rate_arg(&json!([0.75])), Some(0.75));
+        assert_eq!(parse_rate_arg(&json!({ "rate": 2.0 })), Some(2.0));
+        assert_eq!(parse_rate_arg(&json!(0.0)), None);
+        assert_eq!(parse_rate_arg(&json!(-1.0)), None);
+        assert_eq!(parse_rate_arg(&json!("fast")), None);
     }
 }

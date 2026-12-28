@@ -58,6 +58,11 @@ export function SidebarNav() {
         onPress={() => selectRootTab("search")}
       />
       <SideItem
+        label={t("favorites.title")}
+        active={rootTab() === "favorites"}
+        onPress={() => selectRootTab("favorites")}
+      />
+      <SideItem
         label={t("history.title")}
         active={rootTab() === "history"}
         onPress={() => selectRootTab("history")}

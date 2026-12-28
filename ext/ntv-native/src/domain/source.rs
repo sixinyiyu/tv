@@ -38,7 +38,7 @@ pub(crate) const VIDEO_EXTENSIONS: &[&str] = &[
 const PLAYLIST_EXTENSIONS: &[&str] = &["m3u8", "mpd"];
 
 /// Playback source item kind; absent or unrecognized counts as uncertain.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SourceKind {
     Movie,

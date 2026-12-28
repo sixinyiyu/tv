@@ -79,5 +79,9 @@
   "playback.speed": {
     "en": "Playback speed",
     "zh": "播放速度"
+  },
+  "playback.speed_value": {
+    "en": "Speed %{rate}x",
+    "zh": "倍速 %{rate}x"
   }
 }

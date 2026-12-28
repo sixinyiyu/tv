@@ -183,5 +183,9 @@
   "live.switching": {
     "en": "Switching…",
     "zh": "正在切换…"
+  },
+  "live.topic_empty": {
+    "en": "No live entries",
+    "zh": "没有直播入口"
   }
 }

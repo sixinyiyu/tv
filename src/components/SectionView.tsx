@@ -3,6 +3,7 @@
 import { Scroll, signal, Text, View } from "nsh";
 import type { Fact, LiveChannel, Media, Person, Section, Tile } from "ntv-native";
 import { t } from "../core/i18n";
+import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
 import { MediaPoster, mediaMeta } from "./MediaPoster";
 import {
@@ -445,8 +446,8 @@ function LiveGrid(props: { channels: LiveChannel[]; cols: number; onPress?: (cha
   );
 }
 
-function HeaderRow(props: { title: string; subtitle?: string | null; listId: string | null; onOpenList?: (listId: string, title: string) => void }) {
-  const openable = () => !!props.listId && !!props.onOpenList;
+function HeaderRow(props: { title: string; subtitle?: string | null; listId: string | null; onOpenList?: (listId: string, title: string) => void; showAll?: boolean }) {
+  const openable = () => !!props.listId && !!props.onOpenList && props.showAll !== false;
   return (
     <View class="flex-row items-center justify-between">
       <View class="min-w-0 flex-1 flex-col">
@@ -499,6 +500,7 @@ export function SectionView(props: SectionViewProps) {
     props.section.layout === "row3" ||
     props.section.layout === "row4" ||
     props.section.layout === "list";
+  const showsSeeAll = () => !!props.onOpenList && sectionShowsSeeAll(props.section);
 
   return (
     <View class={`flex-col ${GAP.element} ${gutterX()}`}>
@@ -508,6 +510,7 @@ export function SectionView(props: SectionViewProps) {
           subtitle={props.section.subtitle ?? null}
           listId={props.section.list ?? null}
           onOpenList={props.onOpenList}
+          showAll={showsSeeAll()}
         />
       </If>
       <If
@@ -522,6 +525,7 @@ export function SectionView(props: SectionViewProps) {
           subtitle={props.section.subtitle ?? null}
           listId={props.section.list ?? null}
           onOpenList={props.onOpenList}
+          showAll={showsSeeAll()}
         />
       </If>
 

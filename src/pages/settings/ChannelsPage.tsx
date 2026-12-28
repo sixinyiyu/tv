@@ -16,6 +16,7 @@ import {
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
+import { HomeSectionPreview } from "./HomePreview";
 import {
   cachedHomeSections,
   cancelHomePrefetch,
@@ -218,14 +219,7 @@ export function ChannelsPage(props: { onBack?: () => void }) {
                 </If>
 
                 <Each of={previewSections()} key={(section) => section.id}>
-                  {(section) => (
-                    <View class="flex-row items-center gap-2 rounded-xl bg-secondary px-3 py-2">
-                      <Text class="min-w-0 flex-1 text-[14px] font-medium text-foreground line-clamp-1">
-                        {section().title}
-                      </Text>
-                      <Text class="text-[12px] text-muted-foreground">{section().layout}</Text>
-                    </View>
-                  )}
+                  {(section, index) => <HomeSectionPreview section={section()} index={index()} />}
                 </Each>
               </View>
             </Card>

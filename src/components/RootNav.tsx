@@ -66,6 +66,7 @@ export function TopNav() {
       </View>
       <View class="shrink-0 flex-row items-center gap-2">
         <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
+        <IconButton icon="heart" label={t("favorites.title")} variant="ghost" onPress={() => selectRootTab("favorites")} />
         <IconButton icon="history" label={t("history.title")} variant="ghost" onPress={() => selectRootTab("history")} />
         <IconButton icon="grid" label={t("plugins.title")} variant="ghost" onPress={() => selectRootTab("plugins")} />
         <IconButton icon="gear" label={t("settings.title")} variant="ghost" onPress={() => selectRootTab("settings")} />

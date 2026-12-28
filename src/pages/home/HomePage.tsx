@@ -13,9 +13,8 @@ import {
   cachedHomeSections,
   homeCacheKey,
   homeCatalog,
-  isTvBoxCatalog,
   loadHomeCatalogSections,
-  probeTvBoxLists,
+  probeCatalogLists,
   missingSettings,
   pluginConfigOf,
   saveHomeCache,
@@ -44,7 +43,7 @@ interface HomeSource {
   plugin: NonNullable<ReturnType<typeof homeCatalog>>;
   /** The plugin's saved settings, so saving them reloads the sections. */
   config: string;
-  /** Whether to hide empty TVBox/MacCMS list rows before rendering. */
+  /** Whether to hide empty list rows before rendering. */
   probe: boolean;
 }
 
@@ -196,11 +195,11 @@ export function HomePage() {
   const home = resource<HomeSource | null, Section[] | null>(source, async (input, info) => {
     if (!input) return null;
     let sections = await loadHomeCatalogSections(input.plugin, info.signal);
-    if (input.probe && isTvBoxCatalog(input.plugin)) {
+    if (input.probe) {
       const ids = [...new Set(sections.map((section) => (section.list == null ? "" : String(section.list))).filter(Boolean))];
       try {
-        const probed = await probeTvBoxLists(input.plugin, ids);
-        if (probed) sections = sections.filter((section) => section.list == null || probed.get(String(section.list)) === true);
+        const probed = await probeCatalogLists(input.plugin, ids, info.signal);
+        sections = sections.filter((section) => section.list == null || probed.get(String(section.list)) === true);
       } catch {
         // Keep the declared rows when probing itself is unavailable.
       }
@@ -274,6 +273,7 @@ export function HomePage() {
             </View>
             <View class="flex-row items-center gap-1">
               <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
+              <IconButton icon="heart" label={t("favorites.title")} variant="ghost" onPress={() => selectRootTab("favorites")} />
               <IconButton icon="history" label={t("history.title")} variant="ghost" onPress={() => selectRootTab("history")} />
               <IconButton icon="refresh" label={t("common.refresh")} variant="ghost" onPress={refresh} />
             </View>

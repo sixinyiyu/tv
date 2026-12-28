@@ -111,7 +111,13 @@ export function PlayerPage() {
   const rates = [0.75, 1, 1.25, 1.5, 2];
   const rateIndex = signal(1);
   const rate = () => rates[rateIndex()] ?? 1;
-  const cycleRate = () => rateIndex.update((index) => (index + 1) % rates.length);
+  const rateLabel = () => rate().toFixed(2).replace(/\.?0+$/, "");
+  const applyRate = () => playerRef?.command("rate", rate());
+  const cycleRate = () => {
+    const next = (rateIndex() + 1) % rates.length;
+    rateIndex.set(next);
+    playerRef?.command("rate", rates[next] ?? 1);
+  };
   const buffering = signal(false);
   const error = signal<string | null>(null);
   const currentTime = signal(0);
@@ -293,7 +299,10 @@ export function PlayerPage() {
               muted={muted()}
               rate={rate()}
               resizeMode="fit"
-              onLoad={() => applyResume()}
+              onLoad={() => {
+                applyResume();
+                applyRate();
+              }}
               onProgress={handleProgress}
               onBuffer={({ isBuffering }) => buffering.set(isBuffering)}
               onEnd={handleEnd}
@@ -409,13 +418,12 @@ export function PlayerPage() {
                           variant="scrim"
                           onPress={() => muted.set(!muted())}
                         />
-                        <Pressable
+                        <Button
+                          label={t("playback.speed_value", { rate: rateLabel() })}
+                          size="sm"
+                          variant="secondary"
                           onPress={cycleRate}
-                          accessibilityLabel={t("playback.speed")}
-                          class="rounded-full bg-foreground/15 px-3 py-1.5"
-                        >
-                          <Text class="text-[12px] font-semibold text-foreground">{rate().toFixed(2).replace(/\.?0+$/, "")}x</Text>
-                        </Pressable>
+                        />
                       </View>
                     </If>
                     <View class="flex-row items-center justify-center gap-2">
@@ -451,9 +459,12 @@ export function PlayerPage() {
                           size="sm"
                           onPress={() => muted.set(!muted())}
                         />
-                        <Pressable onPress={cycleRate} accessibilityLabel={t("playback.speed")} class="rounded-full bg-foreground/15 px-3 py-1">
-                          <Text class="text-[11px] font-semibold text-foreground">{rate().toFixed(2).replace(/\.?0+$/, "")}x</Text>
-                        </Pressable>
+                        <Button
+                          label={t("playback.speed_value", { rate: rateLabel() })}
+                          size="sm"
+                          variant="secondary"
+                          onPress={cycleRate}
+                        />
                       </View>
                       <Text class="text-[11px] text-muted-foreground line-clamp-1">{item()?.episodeName ?? ""}</Text>
                     </View>

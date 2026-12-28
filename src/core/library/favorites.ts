@@ -5,6 +5,8 @@ import { persisted } from "../store/persist";
 export interface FavoriteRecord {
   media: Media;
   addedAt: number;
+  /** Catalog plugin that produced `media`, so the favorite can reopen its detail page. */
+  pluginId?: string | null;
 }
 
 export const FAVORITES_STORAGE_KEY = "ntv.favorites.v1";
@@ -20,6 +22,7 @@ function parseFavorites(raw: unknown): FavoriteRecord[] | null {
     out.push({
       media,
       addedAt: typeof r.addedAt === "number" && Number.isFinite(r.addedAt) ? r.addedAt : 0,
+      pluginId: typeof r.pluginId === "string" && r.pluginId ? r.pluginId : null,
     });
   }
   return out;
@@ -38,12 +41,22 @@ export function isFavorite(mediaId: string): boolean {
 }
 
 /** Adds or removes `media` from favorites; returns whether it is now a favorite. */
-export function toggleFavorite(media: Media): boolean {
+export function toggleFavorite(media: Media, pluginId?: string | null): boolean {
   const exists = isFavorite(media.id);
   if (exists) {
     store.update((list) => list.filter((item) => item.media.id !== media.id));
     return false;
   }
-  store.update((list) => [{ media, addedAt: Date.now() }, ...list]);
+  store.update((list) => [{ media, addedAt: Date.now(), pluginId: pluginId ?? null }, ...list]);
   return true;
+}
+
+/** Removes one favorite by media id. */
+export function removeFavorite(mediaId: string): void {
+  store.update((list) => list.filter((item) => item.media.id !== mediaId));
+}
+
+/** Clears the whole favorite list. */
+export function clearFavorites(): void {
+  store.update((list) => (list.length === 0 ? list : []));
 }

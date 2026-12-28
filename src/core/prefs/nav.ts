@@ -3,7 +3,7 @@
 import { signal } from "nsh";
 
 /** The root sections of the phone's bottom tab bar. */
-export type RootTab = "home" | "live" | "plugins" | "settings" | "search" | "history";
+export type RootTab = "home" | "live" | "plugins" | "settings" | "search" | "history" | "favorites";
 
 /** A content channel id declared by the current catalog plugin (besides 首页). */
 export type ChannelId = string;

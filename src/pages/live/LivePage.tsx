@@ -24,17 +24,18 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import {
   fetchLivePlaylist,
-  findLiveSource,
   liveChannelKey,
   liveGroups,
   livePluginOf,
   liveSelection,
   liveSources,
   setLiveSelection,
+  tvboxLiveSources,
+  type LiveSelection,
   type LiveSourceRecord,
 } from "../../core/live";
 import { openSettingsSection, selectRootTab } from "../../core/prefs";
-import { mainRouteIsTop, rootStack } from "../../router";
+import { mainRouteIsTop, nav, rootStack, type TvBoxLiveRoute } from "../../router";
 
 /** One channel row in the channel browser. */
 function ChannelRow(props: {
@@ -125,7 +126,11 @@ function SourceChip(props: { source: LiveSourceRecord; active: boolean; onPress:
   );
 }
 
-export function LivePage() {
+export interface LivePageProps {
+  route?: TvBoxLiveRoute;
+}
+
+export function LivePage(props: LivePageProps = {}) {
   const phone = () => formFactor() === "phone";
   const refresh = signal(0);
   const query = signal("");
@@ -171,10 +176,24 @@ export function LivePage() {
     }
   });
 
-  const sources = () => liveSources();
+  const scoped = () => Boolean(props.route);
+  const scopedTopicId = () => props.route?.topicId ?? "";
+  const scopedSelection = signal<LiveSelection>({
+    sourceId: props.route?.liveId ?? null,
+    group: "",
+    channel: "",
+    line: 0,
+  });
+  const selection = () => (scoped() ? scopedSelection() : liveSelection());
+  const updateSelection = (patch: Partial<LiveSelection>) => {
+    if (scoped()) scopedSelection.update((current) => ({ ...current, ...patch }));
+    else setLiveSelection(patch);
+  };
+  const sources = () => (scoped() ? tvboxLiveSources(scopedTopicId()) : liveSources());
+  const sourceById = (id: string) => sources().find((source) => source.id === id) ?? null;
   const selectedSource = computed(() => {
-    const id = liveSelection().sourceId;
-    return (id ? findLiveSource(id) : null) ?? sources()[0] ?? null;
+    const id = selection().sourceId;
+    return (id ? sourceById(id) : null) ?? sources()[0] ?? null;
   });
   const playlistKey = computed(() => {
     const source = selectedSource();
@@ -185,7 +204,7 @@ export function LivePage() {
     const cut = input.lastIndexOf(":");
     const sourceId = input.slice(0, cut);
     const force = Number(input.slice(cut + 1)) > 0;
-    const source = findLiveSource(sourceId);
+    const source = sourceById(sourceId);
     if (!source) return null;
     const plugin = livePluginOf(source, uiLanguage());
     if (!plugin) throw new Error(t("live.plugin_missing"));
@@ -202,7 +221,7 @@ export function LivePage() {
   const channels = (): LiveChannel[] => loaded()?.channels ?? [];
   const groups = computed(() => liveGroups(channels()));
   const activeGroup = () => {
-    const picked = liveSelection().group;
+    const picked = selection().group;
     return groups().includes(picked) ? picked : groups()[0] ?? "";
   };
   const filtered = computed(() =>
@@ -242,13 +261,13 @@ export function LivePage() {
     pendingKey.set(null);
   };
   const current = computed(() => {
-    const picked = liveSelection().channel;
+    const picked = selection().channel;
     return filtered().find((channel) => liveChannelKey(channel) === picked) ?? filtered()[0] ?? null;
   });
   const lineIndex = () => {
     const channel = current();
     const count = channel?.streams.length ?? 0;
-    return count > 0 ? Math.min(Math.max(liveSelection().line, 0), count - 1) : 0;
+    return count > 0 ? Math.min(Math.max(selection().line, 0), count - 1) : 0;
   };
   const currentStream = () => {
     const channel = current();
@@ -284,19 +303,19 @@ export function LivePage() {
   const commitChannel = (channel: LiveChannel) => {
     clearZapTimer();
     pendingKey.set(null);
-    setLiveSelection({ channel: liveChannelKey(channel), line: 0 });
+    updateSelection({ channel: liveChannelKey(channel), line: 0 });
     resetPlayback();
     showOsd(channel, false);
   };
   const chooseSource = (id: string) => {
     clearPendingState();
-    setLiveSelection({ sourceId: id, group: "", channel: "", line: 0 });
+    updateSelection({ sourceId: id, group: "", channel: "", line: 0 });
     query.set("");
     resetPlayback();
   };
   const chooseGroup = (group: string) => {
     clearPendingState();
-    setLiveSelection({ group, channel: "", line: 0 });
+    updateSelection({ group, channel: "", line: 0 });
     query.set("");
     resetPlayback();
   };
@@ -305,12 +324,12 @@ export function LivePage() {
   };
   const chooseLine = (index: number) => {
     clearPendingState();
-    setLiveSelection({ line: index });
+    updateSelection({ line: index });
     resetPlayback();
   };
   const reload = () => {
     clearPendingState();
-    setLiveSelection({ channel: "", line: 0 });
+    updateSelection({ channel: "", line: 0 });
     resetPlayback();
     refresh.update((value) => value + 1);
   };
@@ -476,37 +495,58 @@ export function LivePage() {
     </View>
   );
 
+  const visible = () => {
+    const routes = rootStack.routes();
+    if (props.route) return routes[routes.length - 1]?.name === "tvbox-live";
+    return mainRouteIsTop(routes);
+  };
+  const goBack = () => {
+    if (scoped()) nav.pop();
+    else selectRootTab("home");
+  };
+
   return (
-    <If when={mainRouteIsTop(rootStack.routes())} else={<View class="flex-1" />}>
+    <If when={visible()} else={<View class="flex-1" />}>
       <View class="min-h-0 flex-1 flex-col">
       <View class={`flex-row items-center gap-2 ${gutterX()} pt-3`}>
-        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
+        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={goBack} />
         <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
           <Text class="text-[27px] font-bold text-foreground">{t("live.title")}</Text>
-          <If when={sources().length > 1 ? selectedSource()?.name ?? null : null}>
+          <If when={sources().length > 1 || scoped() ? selectedSource()?.name ?? null : null}>
             {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
           </If>
         </View>
         <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
-        <IconButton
-          icon="gear"
-          label={t("live.sources")}
-          variant="ghost"
-          onPress={() => openSettingsSection("live")}
-        />
+        <If when={!scoped()}>
+          <IconButton
+            icon="gear"
+            label={t("live.sources")}
+            variant="ghost"
+            onPress={() => openSettingsSection("live")}
+          />
+        </If>
       </View>
 
       <If
         when={sources().length > 0}
         else={
           <View class="flex-1 items-center justify-center">
-            <Empty icon="tv" title={t("live.empty")} description={t("live.empty_hint")}>
-              <Button
-                label={t("live.add_source")}
-                icon="plus"
-                variant="primary"
-                onPress={() => openSettingsSection("live")}
-              />
+            <Empty
+              icon="tv"
+              title={scoped() ? t("live.topic_empty") : t("live.empty")}
+              description={scoped() ? undefined : t("live.empty_hint")}
+            >
+              <If when={!scoped()}>
+                <Button
+                  label={t("live.add_source")}
+                  icon="plus"
+                  variant="primary"
+                  onPress={() => openSettingsSection("live")}
+                />
+              </If>
+              <If when={scoped()}>
+                <Button label={t("common.back")} variant="secondary" onPress={goBack} />
+              </If>
             </Empty>
           </View>
         }
@@ -532,11 +572,13 @@ export function LivePage() {
               <View class="flex-1 items-center justify-center">
                 <Empty icon="alert" title={t("live.load_failed", { reason: errorMessage(playlist.error()) })}>
                   <Button label={t("common.retry")} variant="secondary" onPress={reload} />
-                  <Button
-                    label={t("live.sources")}
-                    variant="ghost"
-                    onPress={() => openSettingsSection("live")}
-                  />
+                  <If when={!scoped()}>
+                    <Button
+                      label={t("live.sources")}
+                      variant="ghost"
+                      onPress={() => openSettingsSection("live")}
+                    />
+                  </If>
                 </Empty>
               </View>
             }

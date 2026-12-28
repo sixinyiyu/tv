@@ -29,6 +29,7 @@ import { SourcesPage } from "../sources/SourcesPage";
 import { LiveSourcesPage } from "../live/LiveSourcesPage";
 import { playbackSources } from "../../core/sources";
 import { liveSources } from "../../core/live";
+import { favoriteItems } from "../../core/library/favorites";
 
 const tvModes = (): readonly { id: TvModePref; label: string }[] => [
   { id: "auto", label: t("tv.mode_auto") },
@@ -109,6 +110,7 @@ function PhoneSettings(props: {
   pluginCount: number;
   sourceCount: number;
   liveSourceCount: number;
+  favoriteCount: number;
   onChannels: () => void;
   onSources: () => void;
   onLive: () => void;
@@ -147,6 +149,11 @@ function PhoneSettings(props: {
             onPress={props.onLive}
           />
           <EntryRow
+            title={t("favorites.title")}
+            hint={props.favoriteCount > 0 ? t("favorites.count", { count: props.favoriteCount }) : t("favorites.empty")}
+            onPress={() => selectRootTab("favorites")}
+          />
+          <EntryRow
             title={t("settings.plugins")}
             hint={t("settings.plugins_line", { count: props.pluginCount })}
             onPress={() => selectRootTab("plugins")}
@@ -176,6 +183,7 @@ function SettingsRoot(props: {
   const pluginCount = () => listPlugins(uiLanguage()).length;
   const sourceCount = () => playbackSources().length;
   const liveSourceCount = () => liveSources().length;
+  const favoriteCount = () => favoriteItems().length;
 
   return (
     <Scroll class="flex-1">
@@ -196,6 +204,7 @@ function SettingsRoot(props: {
               pluginCount={pluginCount()}
               sourceCount={sourceCount()}
               liveSourceCount={liveSourceCount()}
+              favoriteCount={favoriteCount()}
               onChannels={props.onChannels}
               onSources={props.onSources}
               onLive={props.onLive}
@@ -262,6 +271,11 @@ function SettingsRoot(props: {
                       title={t("settings.live_sources")}
                       hint={t("settings.live_sources_line", { count: liveSourceCount() })}
                       onPress={props.onLive}
+                    />
+                    <EntryRow
+                      title={t("favorites.title")}
+                      hint={favoriteCount() > 0 ? t("favorites.count", { count: favoriteCount() }) : t("favorites.empty")}
+                      onPress={() => selectRootTab("favorites")}
                     />
                     <EntryRow
                       title={t("settings.plugins")}

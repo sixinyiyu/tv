@@ -77,6 +77,10 @@
     "zh": "首页频道"
   },
   "media.choose_home_source": {
+    "en": "Set as home source",
+    "zh": "设为首页来源"
+  },
+  "media.choose_home_source_named": {
     "en": "Use %{name} as home source",
     "zh": "将%{name}设为首页来源"
   },

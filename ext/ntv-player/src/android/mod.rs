@@ -182,6 +182,16 @@ impl NativeComponent for Player {
                     call_void(env, view, "seekTo", "(D)V", &[JValue::Double(seconds)]);
                 }
             }
+            "rate" | "setRate" => {
+                let rate = args
+                    .as_f64()
+                    .or_else(|| args.get(0).and_then(JsonValue::as_f64))
+                    .or_else(|| args.get("rate").and_then(JsonValue::as_f64))
+                    .filter(|v| v.is_finite() && *v > 0.0);
+                if let Some(rate) = rate {
+                    call_void(env, view, "setRate", "(D)V", &[JValue::Double(rate)]);
+                }
+            }
             "selectTrack" => {
                 let json = args.get(0).unwrap_or(args).to_string();
                 call_with_string(env, view, "selectTrack", &json);

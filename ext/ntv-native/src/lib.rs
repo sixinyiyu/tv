@@ -40,9 +40,15 @@ pub use windows_install::DesktopInstall;
 
 use std::{collections::BTreeMap, future::Future};
 
+use futures::StreamExt;
 use nsh_core::prelude::*;
 
-pub use application::{builtins::BuiltinPlugin, runtime::PluginRef, web_meta::PageMeta};
+pub use application::{
+    builtins::BuiltinPlugin,
+    runtime::PluginRef,
+    source::{MatchTarget, SourceSearchCandidate},
+    web_meta::PageMeta,
+};
 pub use domain::{
     Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, ConfigField,
     ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LiveChannel,
@@ -247,6 +253,52 @@ impl Sources {
         run!(plugin, "source.search", |p, s| source::search(
             &p, s, &keyword, page
         ))
+    }
+
+    /// Searches every playback source with the first of `keywords` that returns items, best-effort.
+    ///
+    /// `sources` entries carry their own plugin source, config, language and cancellation ticket.
+    /// Each source's page is scored against `target` inside native code and only its single best
+    /// accepted item is returned; per-source failures and rejected results are omitted.
+    pub async fn try_effort_match_sources(
+        sources: Vec<PluginRef>,
+        keywords: Vec<String>,
+        target: MatchTarget,
+        page: Option<u32>,
+        concurrency: Option<u32>,
+    ) -> Result<Vec<SourceSearchCandidate>, String> {
+        let keywords = source::normalize_match_keywords(&keywords);
+        if sources.is_empty() || keywords.is_empty() {
+            return Ok(Vec::new());
+        }
+        let page = page.unwrap_or(1).max(1);
+        let concurrency = concurrency.unwrap_or(4).clamp(1, 8) as usize;
+        let results: Vec<Option<SourceSearchCandidate>> = futures::stream::iter(
+            sources
+                .into_iter()
+                .enumerate()
+                .map(|(source_index, plugin)| {
+                    let keywords = keywords.clone();
+                    let target = target.clone();
+                    async move {
+                        run!(plugin, "source.search", |p, s| source::search_effort(
+                            &p, s, &keywords, &target, page
+                        ))
+                        .ok()
+                        .flatten()
+                        .map(|mut candidate| {
+                            candidate.source_index = source_index as u32;
+                            candidate
+                        })
+                    }
+                }),
+        )
+        .buffer_unordered(concurrency)
+        .collect()
+        .await;
+        let mut out: Vec<SourceSearchCandidate> = results.into_iter().flatten().collect();
+        out.sort_by_key(|candidate| candidate.source_index);
+        Ok(out)
     }
 
     /// Lists one directory (`path` empty for root), or null when the plugin does not export `browse`.

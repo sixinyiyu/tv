@@ -1,4 +1,5 @@
 import { createNavStack } from "nsh/base";
+import type { MatchHints } from "./core/sources/match";
 
 /** A catalog plugin's list page (all items of a home row or category tile). */
 export type CatalogListRoute = {
@@ -30,6 +31,20 @@ export type EpisodesRoute = {
   pluginId: string;
   mediaId: string;
   title: string;
+  hints?: MatchHints;
+};
+
+/** An imported TVBox config's topic page (sites + optional live entries). */
+export type TvBoxTopicRoute = {
+  name: "tvbox-topic";
+  topicId: string;
+};
+
+/** A live menu scoped to one TVBox topic live entry (never mixes global live sources). */
+export type TvBoxLiveRoute = {
+  name: "tvbox-live";
+  topicId: string;
+  liveId: string;
 };
 
 export type Route =
@@ -38,6 +53,8 @@ export type Route =
   | CatalogPageRoute
   | DetailRoute
   | EpisodesRoute
+  | TvBoxTopicRoute
+  | TvBoxLiveRoute
   | { name: "player" }
   | { name: "playlist" };
 
@@ -67,8 +84,14 @@ export const nav = {
   openDetail(pluginId: string, mediaId: string, title: string) {
     rootStack.push({ name: "detail", pluginId, mediaId, title });
   },
-  openEpisodes(pluginId: string, mediaId: string, title: string) {
-    rootStack.push({ name: "episodes", pluginId, mediaId, title });
+  openEpisodes(pluginId: string, mediaId: string, title: string, hints?: MatchHints) {
+    rootStack.push({ name: "episodes", pluginId, mediaId, title, hints });
+  },
+  openTvBoxTopic(topicId: string) {
+    rootStack.push({ name: "tvbox-topic", topicId });
+  },
+  openTvBoxLive(topicId: string, liveId: string) {
+    rootStack.push({ name: "tvbox-live", topicId, liveId });
   },
   openPlayer() {
     const routes = rootStack.routes();

@@ -1,5 +1,6 @@
-// 分集页: matches the media against every configured playback source (Sources.search → Sources.detail),
-// lists the source lines and their episodes, and starts playback from the selected episode.
+// 分集页: matches the media against every configured playback source (native best-effort batch
+// search + strict scoring → bounded Sources.detail requests), lists the source lines and their
+// episodes, and starts playback from the selected episode.
 import { computed, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
 import type { Episode, Media, PlayLine, SourceItem } from "ntv-native";
@@ -16,8 +17,17 @@ import {
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { startPlayback, type PlayItem } from "../../core/playback/session";
-import { detailSource, findPluginById, listPlugins, loadMediaDetail, searchSource, type PluginInfo } from "../../core/plugins";
+import {
+  createSourceRef,
+  detailSource,
+  findPluginById,
+  listPlugins,
+  loadMediaDetail,
+  tryEffortMatchSources,
+  type PluginInfo,
+} from "../../core/plugins";
 import { playbackSources, type PlaybackSourceRecord } from "../../core/sources";
+import { matchHintsFromDetail, matchKeywords, matchTargetFrom, type MatchTarget } from "../../core/sources/match";
 import { openSettingsSection } from "../../core/prefs";
 import { nav, type EpisodesRoute } from "../../router";
 
@@ -33,6 +43,28 @@ interface LineChoice {
   line: PlayLine;
 }
 
+/** Only the highest-scoring matched sources get their full lines/episodes loaded. */
+const MAX_DETAIL_SOURCES = 12;
+const DETAIL_CONCURRENCY = 4;
+
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(Math.max(limit, 1), items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]!, index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 function episodeWidth(): number {
   switch (formFactor()) {
     case "tv":
@@ -44,10 +76,6 @@ function episodeWidth(): number {
     default:
       return 160;
   }
-}
-
-function normalizeTitle(title: string): string {
-  return title.replace(/\s+/g, "").toLowerCase();
 }
 
 function EpisodesSkeleton() {
@@ -90,8 +118,13 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
     (input, info) => (input ? loadMediaDetail(input.info, input.id, info.signal) : Promise.resolve(null)),
   );
 
+  const matchTarget = computed<MatchTarget>(() => {
+    const hints = props.route.hints ?? (detail() ? matchHintsFromDetail(detail()!) : undefined);
+    return matchTargetFrom(props.route.title, hints);
+  });
+
   const matchSource = computed(() => ({
-    title: props.route.title,
+    target: matchTarget(),
     sources: playbackSources(),
     language: uiLanguage(),
   }));
@@ -100,23 +133,35 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
     matchSource,
     async (input, info) => {
       if (input.sources.length === 0) return [] as EpisodeMatch[];
+      const keywords = matchKeywords(input.target);
+      if (keywords.length === 0) return [] as EpisodeMatch[];
       const plugins = listPlugins(input.language);
-      const results = await Promise.all(
-        input.sources.map(async (source): Promise<EpisodeMatch | null> => {
+      const entries = input.sources
+        .map((source) => {
           const plugin = plugins.find((item) => item.id === source.pluginId);
-          if (!plugin) return null;
+          return plugin ? { source, plugin } : null;
+        })
+        .filter((entry): entry is { source: PlaybackSourceRecord; plugin: PluginInfo } => entry !== null);
+      if (entries.length === 0) return [] as EpisodeMatch[];
+      const refs = entries.map((entry) => createSourceRef(entry.plugin, entry.source.config, info.signal));
+      const candidates = await tryEffortMatchSources(refs, keywords, input.target, 1);
+      const ranked = [...candidates]
+        .sort((left, right) => right.score - left.score || left.sourceIndex - right.sourceIndex)
+        .slice(0, MAX_DETAIL_SOURCES);
+      const results = await mapLimit(
+        ranked,
+        DETAIL_CONCURRENCY,
+        async (candidate): Promise<EpisodeMatch | null> => {
+          const entry = entries[candidate.sourceIndex];
+          if (!entry) return null;
           try {
-            const page = await searchSource(plugin, source.config, input.title, 1, info.signal);
-            const wanted = normalizeTitle(input.title);
-            const item = page.items.find((entry) => normalizeTitle(entry.title) === wanted) ?? page.items[0];
-            if (!item) return null;
-            const detailData = await detailSource(plugin, source.config, item.id, info.signal);
+            const detailData = await detailSource(entry.plugin, entry.source.config, candidate.item.id, info.signal);
             if (!detailData || detailData.lines.length === 0) return null;
-            return { source, plugin, item, lines: detailData.lines };
+            return { source: entry.source, plugin: entry.plugin, item: detailData.item, lines: detailData.lines };
           } catch {
             return null;
           }
-        }),
+        },
       );
       return results.filter((match): match is EpisodeMatch => match !== null);
     },

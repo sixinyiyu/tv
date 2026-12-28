@@ -46,7 +46,7 @@ test("TV top navigation opens settings and the home/channels page", async () => 
   await app.waitFor("设置");
   await app.press("首页与频道 >> nth=0");
   await app.waitFor("频道管理");
-  expect(app.shows("布局预览")).toBe(true);
+  expect(app.shows("首页效果预览")).toBe(true);
 });
 
 test("TV top navigation opens search, history and sources pages", async () => {
@@ -70,4 +70,64 @@ test("TV top navigation opens search, history and sources pages", async () => {
   await app.press("播放源 >> nth=0");
   await app.waitFor("还没有播放源");
   expect(app.shows("添加播放源")).toBe(true);
+});
+
+test("TV top navigation opens the favorites page and lists saved media", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "ntv.tv-mode.v1": '"on"',
+      "ntv.favorites.v1": JSON.stringify([
+        {
+          media: { id: "movie-demo", kind: "movie", title: "收藏演示电影", year: 2026, rating: 8.5 },
+          addedAt: 1,
+          pluginId: "curated",
+        },
+      ]),
+    },
+    width: 1920,
+    height: 1080,
+  });
+  await app.waitFor("LeTV");
+  await app.press("role:button[收藏] >> nth=0");
+  await app.waitFor("收藏演示电影");
+  expect(app.shows("取消收藏收藏演示电影")).toBe(true);
+  expect(app.shows("清空收藏")).toBe(true);
+});
+
+test("favorites page shows its empty state", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: { "ntv.tv-mode.v1": '"on"' },
+    width: 1920,
+    height: 1080,
+  });
+  await app.waitFor("LeTV");
+  await app.press("role:button[收藏] >> nth=0");
+  await app.waitFor("还没有收藏");
+});
+
+test("a favorite whose media library was removed explains why it cannot open", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "ntv.tv-mode.v1": '"on"',
+      "ntv.favorites.v1": JSON.stringify([
+        {
+          media: { id: "movie-orphan", kind: "movie", title: "已失效收藏" },
+          addedAt: 1,
+          pluginId: "removed-catalog-plugin",
+        },
+      ]),
+    },
+    width: 1920,
+    height: 1080,
+  });
+  app.onDialog((dialog) => dialog.buttons[0] ?? null);
+  await app.waitFor("LeTV");
+  await app.press("role:button[收藏] >> nth=0");
+  await app.waitFor("已失效收藏");
+  await app.press("已失效收藏");
+  expect(app.dialogs().length).toBeGreaterThan(0);
+  expect(app.dialogs()[0]).toMatchObject({ title: "这个收藏暂时打不开" });
 });

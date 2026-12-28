@@ -11,8 +11,10 @@ import { CatalogListPage } from "./src/pages/catalog/CatalogListPage";
 import { CatalogPageRoute } from "./src/pages/catalog/CatalogPageRoute";
 import { MediaDetailPage } from "./src/pages/detail/MediaDetailPage";
 import { EpisodesPage } from "./src/pages/episodes/EpisodesPage";
+import { LivePage } from "./src/pages/live/LivePage";
 import { PlayerPage } from "./src/pages/player/PlayerPage";
 import { PlaylistPage } from "./src/pages/playlist/PlaylistPage";
+import { TvBoxTopicPage } from "./src/pages/tvbox/TvBoxTopicPage";
 import { rootStack } from "./src/router";
 
 function RootLayout() {
@@ -60,6 +62,10 @@ function App() {
               return <MediaDetailPage route={route} />;
             case "episodes":
               return <EpisodesPage route={route} />;
+            case "tvbox-topic":
+              return <TvBoxTopicPage route={route} />;
+            case "tvbox-live":
+              return <LivePage route={route} />;
             case "player":
               return <PlayerPage />;
             case "playlist":

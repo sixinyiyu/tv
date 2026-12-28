@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import type { Section } from "ntv-native";
-import { sectionHasContent, sectionKey, visibleSections } from "./logic";
+import { sectionHasContent, sectionShowsSeeAll } from "../../core/plugins/section-content";
+import { sectionKey, visibleSections } from "./logic";
 
 const EMPTY: Section = {
   id: "row",
@@ -49,4 +50,27 @@ test("a section without content for its layout is skipped", () => {
 test("section keys keep rows distinct by layout and id", () => {
   expect(sectionKey(make("posters", { id: "hot" }))).toBe("posters:hot");
   expect(sectionKey(make("hero", { id: "hot" }))).toBe("hero:hot");
+});
+
+test("see all is hidden when inline content fits in one line", () => {
+  const item = (id: string) => ({ id, kind: "movie" as const, title: id });
+  const media = (count: number) => Array.from({ length: count }, (_, index) => item(`m${index}`));
+  const row = (layout: Section["layout"], count: number) =>
+    make(layout, { list: "subject:movie:demo", media: media(count) });
+
+  expect(sectionShowsSeeAll(row("row4", 3))).toBe(false);
+  expect(sectionShowsSeeAll(row("row4", 4))).toBe(false);
+  expect(sectionShowsSeeAll(row("row4", 5))).toBe(true);
+  expect(sectionShowsSeeAll(row("row3", 3))).toBe(false);
+  expect(sectionShowsSeeAll(row("row3", 4))).toBe(true);
+  expect(sectionShowsSeeAll(row("row2", 2))).toBe(false);
+  expect(sectionShowsSeeAll(row("row2", 3))).toBe(true);
+  expect(sectionShowsSeeAll(row("row1", 1))).toBe(false);
+  expect(sectionShowsSeeAll(row("row1", 2))).toBe(true);
+  expect(sectionShowsSeeAll(row("list", 1))).toBe(false);
+  expect(sectionShowsSeeAll(row("list", 2))).toBe(true);
+  expect(sectionShowsSeeAll(row("posters", 1))).toBe(false);
+  expect(sectionShowsSeeAll(row("posters", 2))).toBe(true);
+  expect(sectionShowsSeeAll(make("row4", { media: media(5) }))).toBe(false);
+  expect(sectionShowsSeeAll(make("row4", { list: "hot" }))).toBe(true);
 });

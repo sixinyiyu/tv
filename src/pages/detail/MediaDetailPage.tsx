@@ -20,6 +20,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { isFavorite, toggleFavorite } from "../../core/library/favorites";
 import { findPluginById, loadMediaDetail, loadRelated } from "../../core/plugins";
+import { matchHintsFromDetail } from "../../core/sources/match";
 import { nav, type DetailRoute } from "../../router";
 
 function bannerHeight(): number {
@@ -243,11 +244,19 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
   };
   const openEpisodes = () => {
     const info = plugin();
-    if (info) nav.openEpisodes(info.id, props.route.mediaId, props.route.title);
+    const loaded = detail();
+    if (info) {
+      nav.openEpisodes(
+        info.id,
+        props.route.mediaId,
+        props.route.title,
+        loaded ? matchHintsFromDetail(loaded) : undefined,
+      );
+    }
   };
   const toggleFav = () => {
     const d = detail();
-    if (d) toggleFavorite(d.media);
+    if (d) toggleFavorite(d.media, props.route.pluginId);
   };
   const retry = () => detail.refetch();
 
@@ -359,6 +368,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                               <Button
                                 label={favorite() ? t("media.unfavorite") : t("media.favorite")}
                                 icon="heart"
+                                iconTone={favorite() ? "highlight" : undefined}
                                 variant="secondary"
                                 onPress={toggleFav}
                               />

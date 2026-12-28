@@ -1,5 +1,9 @@
 {
   "_version": 2,
+  "favorites.title": {
+    "en": "Favorites",
+    "zh": "收藏"
+  },
   "favorites.clear_confirm": {
     "en": "Clear the favorites?",
     "zh": "清空收藏？"
@@ -15,5 +19,21 @@
   "favorites.empty": {
     "en": "No favorites yet",
     "zh": "还没有收藏"
+  },
+  "favorites.count": {
+    "en": "%{count} saved",
+    "zh": "已收藏 %{count} 部"
+  },
+  "favorites.unavailable_title": {
+    "en": "This favorite cannot be opened",
+    "zh": "这个收藏暂时打不开"
+  },
+  "favorites.unavailable_description": {
+    "en": "The media library that supplied “%{title}” was removed or is no longer available.",
+    "zh": "「%{title}」所属的媒体库插件已移除或不可用。"
+  },
+  "favorites.no_source": {
+    "en": "No media library is available right now.",
+    "zh": "当前没有可用的媒体库。"
   }
 }

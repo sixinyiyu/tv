@@ -115,6 +115,7 @@ public final class NtvPlayerView extends FrameLayout implements SurfaceHolder.Ca
     private long loadGeneration;
     private final List<Media.Subtitle> queuedSubtitles = new ArrayList<>();
     private boolean userPaused;
+    private double pendingRate = 1.0;
     private boolean casting;
     private boolean released;
     private long lastLevelsAtMs;
@@ -150,6 +151,9 @@ public final class NtvPlayerView extends FrameLayout implements SurfaceHolder.Ca
         if (mpvHandle == 0) {
             emit("error", Http.put(Http.put(new JSONObject(), "message", "libmpv initialization failed"),
                     "code", "ERR_PLAYER_UNAVAILABLE"));
+        } else if (Double.isFinite(pendingRate) && pendingRate > 0.0) {
+            // A rate selected while the native surface was still initializing must survive mount.
+            nativeMpvSetRate(mpvHandle, pendingRate);
         }
 
         session = new PlaybackSession(context, this, action -> emit("media", action));
@@ -225,6 +229,8 @@ public final class NtvPlayerView extends FrameLayout implements SurfaceHolder.Ca
     }
 
     public void setRate(double value) {
+        if (!Double.isFinite(value) || value <= 0.0) return;
+        pendingRate = value;
         if (mpvHandle != 0) nativeMpvSetRate(mpvHandle, value);
     }
 

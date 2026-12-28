@@ -4,6 +4,7 @@
 import { signal } from "nsh";
 import { Lives, type LivePlaylist } from "ntv-native";
 import { createLiveRef, listPlugins, type PluginInfo } from "../plugins";
+import { findTvBoxTopic, type TvBoxTopicRecord } from "../sources/tvbox-topic";
 import { findLiveSource, liveSources, type LiveSourceRecord } from "./store";
 
 export {
@@ -83,6 +84,23 @@ export async function fetchLivePlaylist(
     });
   playlistInflight.set(key, request);
   return request;
+}
+
+/** Converts a TVBox topic's persisted live entries into scoped live sources. */
+export function tvboxTopicLiveSources(topic: TvBoxTopicRecord): LiveSourceRecord[] {
+  return topic.lives.map((live) => ({
+    id: live.id,
+    pluginId: "live_m3u",
+    name: live.name,
+    config: { url: live.url },
+    addedAt: topic.importedAt,
+  }));
+}
+
+/** Live sources for a TVBox topic; empty when the topic no longer exists. */
+export function tvboxLiveSources(topicId: string): LiveSourceRecord[] {
+  const topic = findTvBoxTopic(topicId);
+  return topic ? tvboxTopicLiveSources(topic) : [];
 }
 
 /** Fetches the playlist of a configured live source; fails when its plugin is gone. */

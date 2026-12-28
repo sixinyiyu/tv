@@ -4,6 +4,7 @@ import { View } from "nsh";
 import { activeChannel, rootTab, type ChannelId } from "../core/prefs";
 import { ChannelPage } from "../pages/channel/ChannelPage";
 import { HistoryPage } from "../pages/history/HistoryPage";
+import { FavoritesPage } from "../pages/favorites/FavoritesPage";
 import { HomePage } from "../pages/home/HomePage";
 import { LivePage } from "../pages/live/LivePage";
 import { PluginsPage } from "../pages/plugins/PluginsPage";
@@ -29,10 +30,17 @@ export function RootContent() {
                         when={rootTab() === "history"}
                         else={
                           <If
-                            when={activeChannel() === "home"}
-                            else={<ChannelPage channel={activeChannel() as ChannelId} />}
+                            when={rootTab() === "favorites"}
+                            else={
+                              <If
+                                when={activeChannel() === "home"}
+                                else={<ChannelPage channel={activeChannel() as ChannelId} />}
+                              >
+                                <HomePage />
+                              </If>
+                            }
                           >
-                            <HomePage />
+                            <FavoritesPage />
                           </If>
                         }
                       >

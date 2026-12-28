@@ -235,7 +235,8 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
             </Each>
             <If when={canChooseHome() && settings().length === 0}>
               <Button
-                label={t("media.choose_home_source", { name: props.plugin.name })}
+                label={t("media.choose_home_source")}
+                accessibilityLabel={t("media.choose_home_source_named", { name: props.plugin.name })}
                 size="sm"
                 variant="secondary"
                 onFocus={focusPrefetch}
@@ -279,7 +280,8 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
             </View>
             <If when={canChooseHome()}>
               <Button
-                label={t("media.choose_home_source", { name: props.plugin.name })}
+                label={t("media.choose_home_source")}
+                accessibilityLabel={t("media.choose_home_source_named", { name: props.plugin.name })}
                 size="sm"
                 variant="secondary"
                 onFocus={focusPrefetch}

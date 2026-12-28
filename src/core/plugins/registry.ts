@@ -10,6 +10,7 @@ import {
   type CatalogPage,
   type Channel,
   type ConfigField,
+  type MatchTarget,
   type Media,
   type MediaDetail,
   type MediaPage,
@@ -19,6 +20,7 @@ import {
   type Section,
   type SourceDetail,
   type SourcePage,
+  type SourceSearchCandidate,
 } from "ntv-native";
 import { uiLanguage } from "../i18n";
 import { errorMessage } from "../lib/error";
@@ -32,6 +34,7 @@ import {
 import { fetchPluginIndex, fetchPluginSource, PluginDownloadError } from "../lib/plugin-source";
 import { playbackSources } from "../sources/store";
 import { cachedHomeSections, saveHomeCache } from "./home-cache";
+import { sectionHasContent } from "./section-content";
 import {
   addPluginRepository,
   hasRepository,
@@ -452,6 +455,21 @@ export function isEntryInstalled(repositoryUrl: string, entry: PluginIndexEntry)
   );
 }
 
+/**
+ * Best-effort batch search across playback sources. Each source page is scored natively against
+ * `target`; failures, rejected results and empty searches are omitted, and only the single best
+ * accepted item per source is returned.
+ */
+export function tryEffortMatchSources(
+  sources: PluginRef[],
+  keywords: string[],
+  target: MatchTarget,
+  page = 1,
+  concurrency?: number,
+): Promise<SourceSearchCandidate[]> {
+  return Sources.tryEffortMatchSources(sources, keywords, target, page, concurrency);
+}
+
 /** A PluginRef for a playback source instance (its own config) with a fresh cancellation ticket. */
 export function createSourceRef(plugin: PluginInfo, config: Record<string, string>, signal?: AbortSignal): PluginRef {
   const ticket = nextTicket();
@@ -538,6 +556,68 @@ export async function probeTvBoxLists(plugin: PluginInfo, ids: string[]): Promis
   if (!isTvBoxCatalog(plugin) || !api || ids.length === 0) return null;
   const results = await TvBox.probeChannels(api, ids);
   return new Map(results.map((item) => [item.id, item.ok && item.hasItems]));
+}
+
+async function probeCatalogList(plugin: PluginInfo, listId: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    const page = await Catalog.list(createPluginRef(plugin, signal), listId, 1);
+    return page.items.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function probeCatalogPage(plugin: PluginInfo, pageId: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    const page = await Catalog.page(createPluginRef(plugin, signal), pageId, "{}");
+    if (!page) return false;
+    return (
+      page.sections.some(sectionHasContent) ||
+      page.benefits.length > 0 ||
+      page.actions.length > 0 ||
+      Boolean((page.text ?? "").trim())
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Probes named catalog lists for any catalog plugin; each result is true only when page 1 returns items. */
+export async function probeCatalogLists(
+  plugin: PluginInfo,
+  ids: readonly string[],
+  signal?: AbortSignal,
+): Promise<Map<string, boolean>> {
+  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) return new Map();
+  if (isTvBoxCatalog(plugin)) {
+    const native = await probeTvBoxLists(plugin, unique);
+    if (native) return native;
+  }
+  const entries = await Promise.all(
+    unique.map(async (id) => [id, await probeCatalogList(plugin, id, signal)] as const),
+  );
+  return new Map(entries);
+}
+
+/** Filters channels whose list/page target has no content for any catalog plugin. */
+export async function probeCatalogChannels(
+  plugin: PluginInfo,
+  channels: readonly Channel[],
+  signal?: AbortSignal,
+): Promise<Channel[]> {
+  const listIds = [...new Set(channels.flatMap((channel) => (channel.list ? [channel.list] : [])))];
+  const pageIds = [...new Set(channels.flatMap((channel) => (channel.page ? [channel.page] : [])))];
+  const [lists, pageChecks] = await Promise.all([
+    probeCatalogLists(plugin, listIds, signal),
+    Promise.all(pageIds.map(async (id) => [id, await probeCatalogPage(plugin, id, signal)] as const)),
+  ]);
+  const pages = new Map(pageChecks);
+  return channels.filter((channel) => {
+    if (channel.list) return lists.get(channel.list) === true;
+    if (channel.page) return pages.get(channel.page) === true;
+    return true;
+  });
 }
 
 /** Calls `catalog.channels()` on `plugin` (empty when the plugin declares none). */

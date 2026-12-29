@@ -35,7 +35,8 @@ Calls:
   source.search <title> [page] | source.detail <id> | source.validate | source.resolve <url> | source.browse [path]
   resolver.resolve <url> | theme.get | live.channels | validate
   music.search <keyword> [page] [music|album|artist] | music.getMediaSource <item-json> [quality]
-  music.getAlbumInfo <item-json> | music.getTopLists | music.getTopListDetail <item-json>
+  music.getAlbumInfo <item-json> | music.getArtistWorks <item-json> [page]
+  music.getTopLists | music.getTopListDetail <item-json> | music.getLyric <item-json>
   login.start | login.poll <session>   a QR code sign-in (@login): start gives the QR content and the
                         session, poll that session's status and, once done, the config items to write
   manifest [language]   the parsed and validated manifest (no sandbox; texts of that language, e.g. en)
@@ -284,6 +285,12 @@ async fn dispatch(
                     .map_err(|e| format!("music.getAlbumInfo needs an item JSON object: {e}"))?;
             reply!(music::album_info(plugin, services, &item))
         }
+        "music.getArtistWorks" => {
+            let item: MusicItem =
+                serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                    .map_err(|e| format!("music.getArtistWorks needs an item JSON object: {e}"))?;
+            reply!(music::artist_works(plugin, services, &item, page(1)))
+        }
         "music.getTopLists" => reply!(music::top_lists(plugin, services)),
         "music.getTopListDetail" => {
             let item: MusicItem =
@@ -292,6 +299,12 @@ async fn dispatch(
                         format!("music.getTopListDetail needs an item JSON object: {e}")
                     })?;
             reply!(music::top_list_detail(plugin, services, &item))
+        }
+        "music.getLyric" => {
+            let item: MusicItem =
+                serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                    .map_err(|e| format!("music.getLyric needs an item JSON object: {e}"))?;
+            reply!(music::lyric(plugin, services, &item))
         }
         "music.validate" => reply!(music::validate(plugin, services)),
         "login.start" => reply!(login::start(plugin, services)),

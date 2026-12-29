@@ -261,23 +261,36 @@ async fn dispatch(
             services,
             &text(0)?,
             page(1),
-            options.args.get(2).and_then(Value::as_str).unwrap_or("music")
+            options
+                .args
+                .get(2)
+                .and_then(Value::as_str)
+                .unwrap_or("music")
         )),
         "music.getMediaSource" => {
-            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
-                .map_err(|e| format!("music.getMediaSource needs an item JSON object: {e}"))?;
-            let quality = options.args.get(1).and_then(Value::as_str).unwrap_or("standard");
+            let item: MusicItem =
+                serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                    .map_err(|e| format!("music.getMediaSource needs an item JSON object: {e}"))?;
+            let quality = options
+                .args
+                .get(1)
+                .and_then(Value::as_str)
+                .unwrap_or("standard");
             reply!(music::get_media_source(plugin, services, &item, quality))
         }
         "music.getAlbumInfo" => {
-            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
-                .map_err(|e| format!("music.getAlbumInfo needs an item JSON object: {e}"))?;
+            let item: MusicItem =
+                serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                    .map_err(|e| format!("music.getAlbumInfo needs an item JSON object: {e}"))?;
             reply!(music::album_info(plugin, services, &item))
         }
         "music.getTopLists" => reply!(music::top_lists(plugin, services)),
         "music.getTopListDetail" => {
-            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
-                .map_err(|e| format!("music.getTopListDetail needs an item JSON object: {e}"))?;
+            let item: MusicItem =
+                serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                    .map_err(|e| {
+                        format!("music.getTopListDetail needs an item JSON object: {e}")
+                    })?;
             reply!(music::top_list_detail(plugin, services, &item))
         }
         "music.validate" => reply!(music::validate(plugin, services)),

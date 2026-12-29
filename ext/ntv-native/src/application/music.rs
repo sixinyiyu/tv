@@ -11,11 +11,11 @@ use serde_json::json;
 use super::runtime::{self, PluginError, PluginRef};
 use crate::{
     domain::{
+        Capability, MusicItem, MusicLyric, MusicPage, MusicTopListGroup, Resolved,
         music::{
             album_page_from_value, invalid_export, media_source_url, page_from_value,
             top_groups_from_value,
         },
-        Capability, MusicItem, MusicLyric, MusicPage, MusicTopListGroup, Resolved,
     },
     infrastructure::script::{ScriptError, Services},
 };
@@ -73,15 +73,7 @@ pub async fn album_info(
     item: &MusicItem,
 ) -> Result<MusicPage, PluginError> {
     let item = serde_json::to_value(item).map_err(|e| PluginError::Invalid(e.to_string()))?;
-    match runtime::call(
-        plugin,
-        Capability::Music,
-        "getAlbumInfo",
-        &[item],
-        services,
-    )
-    .await
-    {
+    match runtime::call(plugin, Capability::Music, "getAlbumInfo", &[item], services).await {
         Err(PluginError::Script(ScriptError::MissingExport(_))) => Ok(MusicPage::default()),
         Ok(value) => album_page_from_value(value).ok_or_else(|| invalid_export("getAlbumInfo")),
         Err(error) => Err(error),
@@ -116,15 +108,7 @@ pub async fn top_lists(
     plugin: &PluginRef,
     services: Services,
 ) -> Result<Vec<MusicTopListGroup>, PluginError> {
-    match runtime::call(
-        plugin,
-        Capability::Music,
-        "getTopLists",
-        &[],
-        services,
-    )
-    .await
-    {
+    match runtime::call(plugin, Capability::Music, "getTopLists", &[], services).await {
         Err(PluginError::Script(ScriptError::MissingExport(_))) => Ok(Vec::new()),
         Ok(value) => Ok(top_groups_from_value(value)),
         Err(error) => Err(error),
@@ -160,15 +144,7 @@ pub async fn lyric(
     item: &MusicItem,
 ) -> Result<Option<MusicLyric>, PluginError> {
     let item = serde_json::to_value(item).map_err(|e| PluginError::Invalid(e.to_string()))?;
-    match runtime::call(
-        plugin,
-        Capability::Music,
-        "getLyric",
-        &[item],
-        services,
-    )
-    .await
-    {
+    match runtime::call(plugin, Capability::Music, "getLyric", &[item], services).await {
         Err(PluginError::Script(ScriptError::MissingExport(_))) => Ok(None),
         Ok(serde_json::Value::Null) => Ok(None),
         Ok(value) => serde_json::from_value::<MusicLyric>(value)
@@ -256,21 +232,34 @@ export const music = {
             ..MusicItem::default()
         };
         assert_eq!(
-            block_on(album_info(&p, Services::offline(), &item)).unwrap().items[0].title,
+            block_on(album_info(&p, Services::offline(), &item))
+                .unwrap()
+                .items[0]
+                .title,
             "专辑曲目"
         );
         assert_eq!(
-            block_on(artist_works(&p, Services::offline(), &item, 1)).unwrap().items[0].title,
+            block_on(artist_works(&p, Services::offline(), &item, 1))
+                .unwrap()
+                .items[0]
+                .title,
             "作品"
         );
         let groups = block_on(top_lists(&p, Services::offline())).unwrap();
         assert_eq!(groups[0].items[0].id, "rank");
         assert_eq!(
-            block_on(top_list_detail(&p, Services::offline(), &item)).unwrap().items[0].title,
+            block_on(top_list_detail(&p, Services::offline(), &item))
+                .unwrap()
+                .items[0]
+                .title,
             "热歌曲目"
         );
         assert_eq!(
-            block_on(lyric(&p, Services::offline(), &item)).unwrap().unwrap().raw_lrc.as_deref(),
+            block_on(lyric(&p, Services::offline(), &item))
+                .unwrap()
+                .unwrap()
+                .raw_lrc
+                .as_deref(),
             Some("[00:00]歌词")
         );
     }
@@ -286,8 +275,21 @@ export const music = {
             title: "A".to_owned(),
             ..MusicItem::default()
         };
-        assert!(block_on(album_info(&p, Services::offline(), &item)).unwrap().items.is_empty());
-        assert!(block_on(top_lists(&p, Services::offline())).unwrap().is_empty());
-        assert!(block_on(lyric(&p, Services::offline(), &item)).unwrap().is_none());
+        assert!(
+            block_on(album_info(&p, Services::offline(), &item))
+                .unwrap()
+                .items
+                .is_empty()
+        );
+        assert!(
+            block_on(top_lists(&p, Services::offline()))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            block_on(lyric(&p, Services::offline(), &item))
+                .unwrap()
+                .is_none()
+        );
     }
 }

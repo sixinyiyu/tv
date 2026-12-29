@@ -54,9 +54,9 @@ pub use domain::{
     ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LiveChannel,
     LivePlaylist, LiveStream, LoginKind, LoginPoll, LoginSpec, LoginStatus, Media, MediaDetail,
     MediaKind, MediaPage, MusicItem, MusicLyric, MusicPage, MusicTopListGroup, PageAction,
-    PageBenefit, PageChip, PageSort, Person, PlayLine,
-    PluginManifest, QrLogin, QrMatrix, Resolved, Season, Section, SectionLayout, ShapeSpec,
-    SourceDetail, SourceFolder, SourceItem, SourceKind, SourcePage, ThemeSpec, Tile,
+    PageBenefit, PageChip, PageSort, Person, PlayLine, PluginManifest, QrLogin, QrMatrix, Resolved,
+    Season, Section, SectionLayout, ShapeSpec, SourceDetail, SourceFolder, SourceItem, SourceKind,
+    SourcePage, ThemeSpec, Tile,
 };
 
 use crate::i18n::tr;
@@ -364,16 +364,13 @@ impl Music {
         quality: Option<String>,
     ) -> Result<Resolved, String> {
         let quality = quality.unwrap_or_else(|| "standard".to_owned());
-        run!(plugin, "music.getMediaSource", |p, s| music::get_media_source(
-            &p, s, &item, &quality
-        ))
+        run!(plugin, "music.getMediaSource", |p, s| {
+            music::get_media_source(&p, s, &item, &quality)
+        })
     }
 
     /// Albums a source's `getAlbumInfo` returns (empty when the export is absent).
-    pub async fn get_album_info(
-        plugin: PluginRef,
-        item: MusicItem,
-    ) -> Result<MusicPage, String> {
+    pub async fn get_album_info(plugin: PluginRef, item: MusicItem) -> Result<MusicPage, String> {
         run!(plugin, "music.getAlbumInfo", |p, s| music::album_info(
             &p, s, &item
         ))
@@ -395,9 +392,7 @@ impl Music {
 
     /// The source's top-list groups (`getTopLists()`).
     pub async fn get_top_lists(plugin: PluginRef) -> Result<Vec<MusicTopListGroup>, String> {
-        run!(plugin, "music.getTopLists", |p, s| music::top_lists(
-            &p, s
-        ))
+        run!(plugin, "music.getTopLists", |p, s| music::top_lists(&p, s))
     }
 
     /// One top list's tracks (`getTopListDetail(item)`).
@@ -405,9 +400,9 @@ impl Music {
         plugin: PluginRef,
         item: MusicItem,
     ) -> Result<MusicPage, String> {
-        run!(plugin, "music.getTopListDetail", |p, s| music::top_list_detail(
-            &p, s, &item
-        ))
+        run!(plugin, "music.getTopListDetail", |p, s| {
+            music::top_list_detail(&p, s, &item)
+        })
     }
 
     /// Resolves `item`'s lyrics (`getLyric(item)`), or null when unavailable.
@@ -415,9 +410,7 @@ impl Music {
         plugin: PluginRef,
         item: MusicItem,
     ) -> Result<Option<MusicLyric>, String> {
-        run!(plugin, "music.getLyric", |p, s| music::lyric(
-            &p, s, &item
-        ))
+        run!(plugin, "music.getLyric", |p, s| music::lyric(&p, s, &item))
     }
 
     /// Tests a music source instance via `music.validate()` (passing when absent), returning tidied settings or null.

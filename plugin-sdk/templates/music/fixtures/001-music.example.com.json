@@ -1,0 +1,14 @@
+{
+  "hasMore": false,
+  "items": [
+    {
+      "id": "track-1",
+      "title": "Night Drive",
+      "artist": "Demo Artist",
+      "album": "Demo Album",
+      "duration": "03:42",
+      "streamUrl": "https://media.example.com/night-drive.mp3",
+      "lyric": "[00:00.00]Night Drive\n[00:03.00]Demo lyric"
+    }
+  ]
+}

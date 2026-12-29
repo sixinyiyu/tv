@@ -35,5 +35,17 @@
   "episodes.resolve_failed": {
     "en": "Failed to resolve the playback URL",
     "zh": "解析播放地址失败"
+  },
+  "episodes.matching_progress": {
+    "en": "Matching playback sources (%{done}/%{total})",
+    "zh": "正在匹配播放源（%{done}/%{total}）"
+  },
+  "episodes.filtered": {
+    "en": "Filtered %{count} suspected mismatched source(s)",
+    "zh": "已过滤 %{count} 个疑似不匹配的来源"
+  },
+  "episodes.episode_count": {
+    "en": "%{count} episodes",
+    "zh": "%{count} 集"
   }
 }

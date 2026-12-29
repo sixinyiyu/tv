@@ -8,6 +8,7 @@ import { RootContent } from "./RootContent";
 
 export function rootPageTitle(): string {
   if (rootTab() === "live") return t("live.title");
+  if (rootTab() === "music") return t("music.title");
   if (rootTab() === "plugins") return t("plugins.title");
   if (rootTab() === "settings") return t("settings.title");
   if (activeChannel() === "home") return t("main.home");

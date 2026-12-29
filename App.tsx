@@ -13,6 +13,7 @@ import { MediaDetailPage } from "./src/pages/detail/MediaDetailPage";
 import { EpisodesPage } from "./src/pages/episodes/EpisodesPage";
 import { LivePage } from "./src/pages/live/LivePage";
 import { PlayerPage } from "./src/pages/player/PlayerPage";
+import { MusicPlayerPage } from "./src/pages/music/MusicPlayerPage";
 import { PlaylistPage } from "./src/pages/playlist/PlaylistPage";
 import { TvBoxTopicPage } from "./src/pages/tvbox/TvBoxTopicPage";
 import { rootStack } from "./src/router";
@@ -68,6 +69,8 @@ function App() {
               return <LivePage route={route} />;
             case "player":
               return <PlayerPage />;
+            case "music-player":
+              return <MusicPlayerPage />;
             case "playlist":
               return <PlaylistPage />;
             default:

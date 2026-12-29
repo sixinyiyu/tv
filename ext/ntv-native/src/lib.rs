@@ -53,14 +53,15 @@ pub use domain::{
     Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, ConfigField,
     ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LiveChannel,
     LivePlaylist, LiveStream, LoginKind, LoginPoll, LoginSpec, LoginStatus, Media, MediaDetail,
-    MediaKind, MediaPage, PageAction, PageBenefit, PageChip, PageSort, Person, PlayLine,
+    MediaKind, MediaPage, MusicItem, MusicLyric, MusicPage, MusicTopListGroup, PageAction,
+    PageBenefit, PageChip, PageSort, Person, PlayLine,
     PluginManifest, QrLogin, QrMatrix, Resolved, Season, Section, SectionLayout, ShapeSpec,
     SourceDetail, SourceFolder, SourceItem, SourceKind, SourcePage, ThemeSpec, Tile,
 };
 
 use crate::i18n::tr;
 use application::{
-    builtins, catalog, live, login, resolver, runtime, runtime::PluginError, source, theme,
+    builtins, catalog, live, login, music, resolver, runtime, runtime::PluginError, source, theme,
     web_meta,
 };
 use infrastructure::{
@@ -77,6 +78,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Resolvers>();
     registry.module::<Themes>();
     registry.module::<Lives>();
+    registry.module::<Music>();
     registry.module::<LibraryFiles>();
     registry.module::<Stremio>();
     registry.module::<Backup>();
@@ -328,6 +330,99 @@ impl Lives {
     /// Fetches the playlist from `live.channels()`, returning normalized live channels.
     pub async fn channels(plugin: PluginRef) -> Result<LivePlaylist, String> {
         run!(plugin, "live.channels", |p, s| live::channels(&p, s))
+    }
+}
+
+/// Music sources (`music` extension point): searching tracks, resolving playback URLs, albums,
+/// artists, top lists and lyrics.
+#[module]
+pub struct Music;
+
+#[module]
+impl Music {
+    /// Searches a music source (`kind` is `"music"`, `"album"` or `"artist"`).
+    pub async fn search(
+        plugin: PluginRef,
+        keyword: String,
+        page: Option<u32>,
+        kind: Option<String>,
+    ) -> Result<MusicPage, String> {
+        let kind = kind.unwrap_or_else(|| "music".to_owned());
+        run!(plugin, "music.search", |p, s| music::search(
+            &p,
+            s,
+            &keyword,
+            page.unwrap_or(1),
+            &kind
+        ))
+    }
+
+    /// Resolves a track to a playable URL and headers via `music.getMediaSource`.
+    pub async fn get_media_source(
+        plugin: PluginRef,
+        item: MusicItem,
+        quality: Option<String>,
+    ) -> Result<Resolved, String> {
+        let quality = quality.unwrap_or_else(|| "standard".to_owned());
+        run!(plugin, "music.getMediaSource", |p, s| music::get_media_source(
+            &p, s, &item, &quality
+        ))
+    }
+
+    /// Albums a source's `getAlbumInfo` returns (empty when the export is absent).
+    pub async fn get_album_info(
+        plugin: PluginRef,
+        item: MusicItem,
+    ) -> Result<MusicPage, String> {
+        run!(plugin, "music.getAlbumInfo", |p, s| music::album_info(
+            &p, s, &item
+        ))
+    }
+
+    /// An artist's works (`getArtistWorks(item, page)`).
+    pub async fn get_artist_works(
+        plugin: PluginRef,
+        item: MusicItem,
+        page: Option<u32>,
+    ) -> Result<MusicPage, String> {
+        run!(plugin, "music.getArtistWorks", |p, s| music::artist_works(
+            &p,
+            s,
+            &item,
+            page.unwrap_or(1)
+        ))
+    }
+
+    /// The source's top-list groups (`getTopLists()`).
+    pub async fn get_top_lists(plugin: PluginRef) -> Result<Vec<MusicTopListGroup>, String> {
+        run!(plugin, "music.getTopLists", |p, s| music::top_lists(
+            &p, s
+        ))
+    }
+
+    /// One top list's tracks (`getTopListDetail(item)`).
+    pub async fn get_top_list_detail(
+        plugin: PluginRef,
+        item: MusicItem,
+    ) -> Result<MusicPage, String> {
+        run!(plugin, "music.getTopListDetail", |p, s| music::top_list_detail(
+            &p, s, &item
+        ))
+    }
+
+    /// Resolves `item`'s lyrics (`getLyric(item)`), or null when unavailable.
+    pub async fn get_lyric(
+        plugin: PluginRef,
+        item: MusicItem,
+    ) -> Result<Option<MusicLyric>, String> {
+        run!(plugin, "music.getLyric", |p, s| music::lyric(
+            &p, s, &item
+        ))
+    }
+
+    /// Tests a music source instance via `music.validate()` (passing when absent), returning tidied settings or null.
+    pub async fn validate(plugin: PluginRef) -> Result<Option<BTreeMap<String, String>>, String> {
+        run!(plugin, "music.validate", |p, s| music::validate(&p, s))
     }
 }
 

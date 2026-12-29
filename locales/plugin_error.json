@@ -112,6 +112,10 @@
     "en": "The plugin threads have stopped",
     "zh": "插件线程已停止"
   },
+  "plugin_error.music_result": {
+    "en": "%{export} did not return a usable music result",
+    "zh": "%{export} 没有返回可用的音乐结果"
+  },
   "plugin_error.runtime": {
     "en": "The plugin runtime failed (see the log)",
     "zh": "插件运行时出错（详见日志）"

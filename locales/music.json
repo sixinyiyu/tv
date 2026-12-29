@@ -1,0 +1,287 @@
+{
+  "_version": 2,
+  "music.title": {
+    "en": "Music",
+    "zh": "音乐"
+  },
+  "music.sources_title": {
+    "en": "Music sources",
+    "zh": "音乐源"
+  },
+  "music.added_count": {
+    "en": "%{count} music sources configured",
+    "zh": "已配置 %{count} 个音乐源"
+  },
+  "music.sources_line": {
+    "en": "%{count} music sources",
+    "zh": "%{count} 个音乐源"
+  },
+  "music.sources_empty": {
+    "en": "No music source added",
+    "zh": "还没有添加音乐源"
+  },
+  "music.sources_empty_hint": {
+    "en": "Install a music plugin, then add a source here to search and play music",
+    "zh": "安装音乐插件后，在这里添加音乐源即可搜索并播放音乐"
+  },
+  "music.add": {
+    "en": "Add a music source",
+    "zh": "添加音乐源"
+  },
+  "music.choose_plugin": {
+    "en": "Choose a music plugin",
+    "zh": "选择音乐插件"
+  },
+  "music.no_plugins": {
+    "en": "No music plugin installed",
+    "zh": "还没有安装音乐插件"
+  },
+  "music.config_hint": {
+    "en": "Instance settings (leave optional fields empty when not needed)",
+    "zh": "实例配置（可选字段不需要时可留空）"
+  },
+  "music.name": {
+    "en": "Display name",
+    "zh": "显示名称"
+  },
+  "music.name_placeholder": {
+    "en": "For example: Bilibili Music",
+    "zh": "例如：B站音乐"
+  },
+  "music.test": {
+    "en": "Test",
+    "zh": "测试"
+  },
+  "music.testing": {
+    "en": "Testing…",
+    "zh": "测试中…"
+  },
+  "music.test_ok": {
+    "en": "Connected: %{count} tracks found for “周杰伦”",
+    "zh": "连接成功：搜索“周杰伦”返回 %{count} 首歌曲"
+  },
+  "music.test_failed": {
+    "en": "Test failed: %{reason}",
+    "zh": "测试失败：%{reason}"
+  },
+  "music.need_fields": {
+    "en": "Fill in the required settings first",
+    "zh": "请先填写必填配置"
+  },
+  "music.saved": {
+    "en": "Added music source “%{name}”",
+    "zh": "已添加音乐源「%{name}」"
+  },
+  "music.duplicate": {
+    "en": "This music source already exists",
+    "zh": "已经存在相同的音乐源"
+  },
+  "music.delete_confirm": {
+    "en": "Delete “%{name}”?",
+    "zh": "删除「%{name}」？"
+  },
+  "music.delete_description": {
+    "en": "The configured music source will be removed from this device",
+    "zh": "该音乐源配置会从本机移除"
+  },
+  "music.plugin_missing": {
+    "en": "The music plugin is missing",
+    "zh": "对应的音乐插件不存在"
+  },
+  "music.open": {
+    "en": "Open music",
+    "zh": "打开音乐"
+  },
+  "music.refresh": {
+    "en": "Test",
+    "zh": "测试"
+  },
+  "music.delete": {
+    "en": "Delete",
+    "zh": "删除"
+  },
+  "music.status_ok": {
+    "en": "Available: %{count} tracks found for “周杰伦”",
+    "zh": "可用：搜索“周杰伦”返回 %{count} 首歌曲"
+  },
+  "music.status_failed": {
+    "en": "Unavailable: %{reason}",
+    "zh": "不可用：%{reason}"
+  },
+  "music.manage_sources": {
+    "en": "Music sources",
+    "zh": "音乐源设置"
+  },
+  "music.no_sources": {
+    "en": "No music source added",
+    "zh": "还没有添加音乐源"
+  },
+  "music.no_sources_hint": {
+    "en": "Add a music source in Settings → Music sources",
+    "zh": "请在设置 → 音乐源中添加音乐源"
+  },
+  "music.search_placeholder": {
+    "en": "Search songs, artists or albums",
+    "zh": "搜索歌曲、歌手或专辑"
+  },
+  "music.search_hint_title": {
+    "en": "Search across all music sources",
+    "zh": "在全部音乐源中搜索"
+  },
+  "music.search_hint": {
+    "en": "Type a keyword to search every configured source. Use “Match source” on a result to find the same track on another source.",
+    "zh": "输入关键词即可搜索所有已配置音乐源。歌曲右侧的“匹配音源”会在其他音乐源中匹配同一首歌。"
+  },
+  "music.loading": {
+    "en": "Searching music sources…",
+    "zh": "正在搜索音乐源…"
+  },
+  "music.failed": {
+    "en": "Search failed",
+    "zh": "搜索失败"
+  },
+  "music.no_results": {
+    "en": "No matching music found",
+    "zh": "没有找到匹配的音乐"
+  },
+  "music.results": {
+    "en": "Results",
+    "zh": "搜索结果"
+  },
+  "music.unknown_artist": {
+    "en": "Unknown artist",
+    "zh": "未知歌手"
+  },
+  "music.play": {
+    "en": "Play",
+    "zh": "播放"
+  },
+  "music.pause": {
+    "en": "Pause",
+    "zh": "暂停"
+  },
+  "music.previous": {
+    "en": "Previous",
+    "zh": "上一首"
+  },
+  "music.next": {
+    "en": "Next",
+    "zh": "下一首"
+  },
+  "music.back_10": {
+    "en": "−10s",
+    "zh": "−10秒"
+  },
+  "music.forward_10": {
+    "en": "+10s",
+    "zh": "+10秒"
+  },
+  "music.progress": {
+    "en": "Playback position",
+    "zh": "播放进度"
+  },
+  "music.now_playing": {
+    "en": "Now playing",
+    "zh": "正在播放"
+  },
+  "music.playing": {
+    "en": "Playing",
+    "zh": "播放中"
+  },
+  "music.empty": {
+    "en": "Nothing to play",
+    "zh": "没有可播放的歌曲"
+  },
+  "music.resolving": {
+    "en": "Getting playback URL…",
+    "zh": "正在获取播放地址…"
+  },
+  "music.play_failed": {
+    "en": "Playback failed: %{reason}",
+    "zh": "播放失败：%{reason}"
+  },
+  "music.playlist": {
+    "en": "Playlist",
+    "zh": "播放列表"
+  },
+  "music.playlist_count": {
+    "en": "%{count} tracks",
+    "zh": "%{count} 首"
+  },
+  "music.match_source": {
+    "en": "Match source",
+    "zh": "匹配音源"
+  },
+  "music.matching": {
+    "en": "Matching…",
+    "zh": "匹配中…"
+  },
+  "music.match_none": {
+    "en": "No other music source matched this track",
+    "zh": "没有匹配到其他音乐源"
+  },
+  "music.match_failed": {
+    "en": "Source matching failed: %{reason}",
+    "zh": "音源匹配失败：%{reason}"
+  },
+  "music.lyrics": {
+    "en": "Lyrics",
+    "zh": "歌词"
+  },
+  "music.lyrics_loading": {
+    "en": "Loading lyrics…",
+    "zh": "正在加载歌词…"
+  },
+  "music.lyrics_empty": {
+    "en": "No lyrics for this track",
+    "zh": "暂无歌词"
+  },
+  "music.lyrics_lrclib": {
+    "en": "Lyrics by LRCLIB",
+    "zh": "歌词来自 LRCLIB"
+  },
+  "music.fullscreen": {
+    "en": "Full screen",
+    "zh": "全屏"
+  },
+  "music.exit_fullscreen": {
+    "en": "Exit full screen",
+    "zh": "退出全屏"
+  },
+  "music.quality_low": {
+    "en": "Data saver",
+    "zh": "流畅"
+  },
+  "music.quality_standard": {
+    "en": "Standard",
+    "zh": "标准"
+  },
+  "music.quality_high": {
+    "en": "High",
+    "zh": "高品质"
+  },
+  "music.quality_super": {
+    "en": "Ultra",
+    "zh": "极高"
+  },
+  "music.mode_sequential": {
+    "en": "In order",
+    "zh": "顺序播放"
+  },
+  "music.mode_repeat_one": {
+    "en": "Repeat one",
+    "zh": "单曲循环"
+  },
+  "music.mode_shuffle": {
+    "en": "Shuffle",
+    "zh": "随机播放"
+  },
+  "music.online_lyrics": {
+    "en": "Online lyrics fallback",
+    "zh": "在线歌词兜底"
+  },
+  "music.online_lyrics_hint": {
+    "en": "When a plugin has no lyrics, look up synced lyrics on LRCLIB (sends title and artist)",
+    "zh": "插件没有提供歌词时，从 LRCLIB 查找同步歌词（会发送歌名和歌手）"
+  }
+}

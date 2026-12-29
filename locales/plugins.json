@@ -44,6 +44,10 @@
     "en": "Live TV",
     "zh": "直播源"
   },
+  "plugins.capability.music": {
+    "en": "Music source",
+    "zh": "音乐源"
+  },
   "plugins.capability.filter": {
     "en": "Filter by capability",
     "zh": "按功能筛选"

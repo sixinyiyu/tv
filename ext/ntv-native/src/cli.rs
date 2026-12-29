@@ -13,11 +13,11 @@ use serde_json::Value;
 
 use crate::{
     application::{
-        catalog, live, login, resolver,
+        catalog, live, login, music, resolver,
         runtime::{self, PluginError, PluginRef},
         source, theme,
     },
-    domain::{Capability, PluginManifest},
+    domain::{Capability, MusicItem, PluginManifest},
     infrastructure::{
         cli_net::{self, CliFetcher, Fixture, Recorder},
         script::{
@@ -34,6 +34,8 @@ Calls:
   catalog.home | catalog.list <ranking> [page] | catalog.detail <id> | catalog.search <keyword> [page] | catalog.related <id>
   source.search <title> [page] | source.detail <id> | source.validate | source.resolve <url> | source.browse [path]
   resolver.resolve <url> | theme.get | live.channels | validate
+  music.search <keyword> [page] [music|album|artist] | music.getMediaSource <item-json> [quality]
+  music.getAlbumInfo <item-json> | music.getTopLists | music.getTopListDetail <item-json>
   login.start | login.poll <session>   a QR code sign-in (@login): start gives the QR content and the
                         session, poll that session's status and, once done, the config items to write
   manifest [language]   the parsed and validated manifest (no sandbox; texts of that language, e.g. en)
@@ -254,6 +256,31 @@ async fn dispatch(
         "resolver.resolve" => reply!(resolver::resolve(plugin, services, &text(0)?)),
         "theme.get" => reply!(theme::theme(plugin, services)),
         "live.channels" => reply!(live::channels(plugin, services)),
+        "music.search" => reply!(music::search(
+            plugin,
+            services,
+            &text(0)?,
+            page(1),
+            options.args.get(2).and_then(Value::as_str).unwrap_or("music")
+        )),
+        "music.getMediaSource" => {
+            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                .map_err(|e| format!("music.getMediaSource needs an item JSON object: {e}"))?;
+            let quality = options.args.get(1).and_then(Value::as_str).unwrap_or("standard");
+            reply!(music::get_media_source(plugin, services, &item, quality))
+        }
+        "music.getAlbumInfo" => {
+            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                .map_err(|e| format!("music.getAlbumInfo needs an item JSON object: {e}"))?;
+            reply!(music::album_info(plugin, services, &item))
+        }
+        "music.getTopLists" => reply!(music::top_lists(plugin, services)),
+        "music.getTopListDetail" => {
+            let item: MusicItem = serde_json::from_value(options.args.first().cloned().unwrap_or(Value::Null))
+                .map_err(|e| format!("music.getTopListDetail needs an item JSON object: {e}"))?;
+            reply!(music::top_list_detail(plugin, services, &item))
+        }
+        "music.validate" => reply!(music::validate(plugin, services)),
         "login.start" => reply!(login::start(plugin, services)),
         "login.poll" => reply!(login::poll(plugin, services, &text(0)?)),
         "validate" => reply!(runtime::validate(plugin, runtime::Scope::Plugin, services)),

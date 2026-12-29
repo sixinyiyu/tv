@@ -38,6 +38,11 @@ export function SidebarNav() {
         active={rootTab() === "live"}
         onPress={() => selectRootTab("live")}
       />
+      <SideItem
+        label={t("music.title")}
+        active={rootTab() === "music"}
+        onPress={() => selectRootTab("music")}
+      />
       <Each of={enabledChannels()} key={(channel) => channel.id}>
         {(channel) => (
           <SideItem

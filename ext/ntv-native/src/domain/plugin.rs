@@ -1,9 +1,9 @@
 //! Plugin manifest parser and validator (`// ==NTVPlugin==` ... `// ==/NTVPlugin==` header block).
 //!
 //! Supported directives: `@id` (`[a-z0-9._-]+`), `@name`, `@version`, `@api` (must equal [`API_VERSION`]),
-//! `@provides` (`catalog`/`source`/`resolver`/`theme`/`live`), `@description`, `@hosts` (network allowlist,
+//! `@provides` (`catalog`/`source`/`resolver`/`theme`/`live`/`music`), `@description`, `@hosts` (network allowlist,
 //! `*` for user-entered addresses), `@imageReferer`, `@setting` (plugin-level config), `@field`
-//! (instance-level config, `source` / `live` only), `@option` (`select` choices), `@match` (required for
+//! (instance-level config, `source` / `live` / `music` only), `@option` (`select` choices), `@match` (required for
 //! `resolver`), and `@login` (`qrcode <field>`). Language-suffixed lines (`@name:en`, `@setting:en`,
 //! `@field:en`, `@option:en`) override display text when parsed via [`PluginManifest::parse_in`].
 
@@ -33,6 +33,7 @@ pub enum Capability {
     Resolver,
     Theme,
     Live,
+    Music,
 }
 
 impl Capability {
@@ -43,6 +44,7 @@ impl Capability {
             Self::Resolver => "resolver",
             Self::Theme => "theme",
             Self::Live => "live",
+            Self::Music => "music",
         }
     }
 
@@ -53,6 +55,7 @@ impl Capability {
             "resolver" => Some(Self::Resolver),
             "theme" => Some(Self::Theme),
             "live" => Some(Self::Live),
+            "music" => Some(Self::Music),
             _ => None,
         }
     }
@@ -64,6 +67,7 @@ impl Capability {
             Self::Resolver => tr!("plugins.capability.resolver"),
             Self::Theme => tr!("plugins.capability.theme"),
             Self::Live => tr!("plugins.capability.live"),
+            Self::Music => tr!("plugins.capability.music"),
         }
     }
 }
@@ -373,6 +377,7 @@ impl Draft {
         if !self.fields.is_empty()
             && !self.provides.contains(&Capability::Source)
             && !self.provides.contains(&Capability::Live)
+            && !self.provides.contains(&Capability::Music)
         {
             return Err(ManifestError(tr!("manifest.field_source")));
         }

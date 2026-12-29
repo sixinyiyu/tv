@@ -362,6 +362,62 @@ declare namespace NTV {
     headers?: Record<string, string> | null;
   }
 
+  // ---------- Music sources: music ----------
+
+  /** The music source's exported object: `export const music = { ... }`. */
+  interface Music {
+    /** Searches tracks (`kind` is `"music"`, `"album"` or `"artist"`; missing counts as `"music"`). */
+    search(keyword: string, page: number, kind?: MusicSearchKind): MaybePromise<MusicPage>;
+    /** Resolves a track to a playable URL and headers; `quality` is `"low"`, `"standard"`, `"high"` or `"super"`. */
+    getMediaSource(item: MusicItem, quality?: MusicQuality): MaybePromise<Resolved | null | undefined>;
+    /** Tests the source instance when adding it. */
+    validate?(): MaybePromise<ConfigValues | void | null | undefined>;
+    /** Lists the tracks of an album (`albumItem` came from an `album` search). */
+    getAlbumInfo?(albumItem: MusicItem): MaybePromise<MusicPage | null | undefined>;
+    /** Page `page` of an artist's works (`artistItem` came from an `artist` search). */
+    getArtistWorks?(artistItem: MusicItem, page: number): MaybePromise<MusicPage | null | undefined>;
+    /** The source's top-list groups. */
+    getTopLists?(): MaybePromise<MusicTopListGroup[] | null | undefined>;
+    /** The tracks of one top list (`topListItem` came from `getTopLists`). */
+    getTopListDetail?(topListItem: MusicItem): MaybePromise<MusicPage | null | undefined>;
+    /** A track's lyrics, or null when unavailable. */
+    getLyric?(musicItem: MusicItem): MaybePromise<MusicLyric | null | undefined>;
+  }
+
+  type MusicSearchKind = Loose<"music" | "album" | "artist">;
+  type MusicQuality = Loose<"low" | "standard" | "high" | "super">;
+
+  /** One music entry: a track, album, artist or top-list entry. */
+  interface MusicItem {
+    id: Id;
+    title: string;
+    artist?: string | null;
+    album?: string | null;
+    artwork?: string | null;
+    /** Duration in seconds, or a `mm:ss` / `hh:mm:ss` string. */
+    duration?: number | string | null;
+    /** Plugin-private fields handed back to `getMediaSource`, `getAlbumInfo` and the other actions. */
+    extra?: Record<string, unknown> | null;
+  }
+
+  /** A page of music items. */
+  interface MusicPage {
+    items: MusicItem[];
+    hasMore?: boolean | null;
+  }
+
+  /** One group of top lists (for example “排行榜” and “每周必看”). */
+  interface MusicTopListGroup {
+    title?: string | null;
+    items: MusicItem[];
+  }
+
+  /** Lyrics returned by `getLyric`. */
+  interface MusicLyric {
+    rawLrc?: string | null;
+    translation?: string | null;
+  }
+
   // ---------- Web resolving: resolver ----------
 
   /** The web resolver's exported object: `export const resolver = { resolve }`. */

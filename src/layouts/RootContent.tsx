@@ -7,6 +7,7 @@ import { HistoryPage } from "../pages/history/HistoryPage";
 import { FavoritesPage } from "../pages/favorites/FavoritesPage";
 import { HomePage } from "../pages/home/HomePage";
 import { LivePage } from "../pages/live/LivePage";
+import { MusicPage } from "../pages/music/MusicPage";
 import { PluginsPage } from "../pages/plugins/PluginsPage";
 import { SearchPage } from "../pages/search/SearchPage";
 import { SettingsPage } from "../pages/settings/SettingsPage";
@@ -33,10 +34,17 @@ export function RootContent() {
                             when={rootTab() === "favorites"}
                             else={
                               <If
-                                when={activeChannel() === "home"}
-                                else={<ChannelPage channel={activeChannel() as ChannelId} />}
+                                when={rootTab() === "music"}
+                                else={
+                                  <If
+                                    when={activeChannel() === "home"}
+                                    else={<ChannelPage channel={activeChannel() as ChannelId} />}
+                                  >
+                                    <HomePage />
+                                  </If>
+                                }
                               >
-                                <HomePage />
+                                <MusicPage />
                               </If>
                             }
                           >

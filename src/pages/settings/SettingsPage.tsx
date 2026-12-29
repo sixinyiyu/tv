@@ -27,8 +27,10 @@ import {
 import { ChannelsPage } from "./ChannelsPage";
 import { SourcesPage } from "../sources/SourcesPage";
 import { LiveSourcesPage } from "../live/LiveSourcesPage";
+import { MusicSourcesPage } from "../music/MusicSourcesPage";
 import { playbackSources } from "../../core/sources";
 import { liveSources } from "../../core/live";
+import { musicSources } from "../../core/music";
 import { favoriteItems } from "../../core/library/favorites";
 
 const tvModes = (): readonly { id: TvModePref; label: string }[] => [
@@ -110,10 +112,12 @@ function PhoneSettings(props: {
   pluginCount: number;
   sourceCount: number;
   liveSourceCount: number;
+  musicSourceCount: number;
   favoriteCount: number;
   onChannels: () => void;
   onSources: () => void;
   onLive: () => void;
+  onMusic: () => void;
 }) {
   return (
     <View class={`flex-col ${GAP.section} ${gutterX()}`}>
@@ -149,6 +153,11 @@ function PhoneSettings(props: {
             onPress={props.onLive}
           />
           <EntryRow
+            title={t("settings.music_sources")}
+            hint={t("settings.music_sources_line", { count: props.musicSourceCount })}
+            onPress={props.onMusic}
+          />
+          <EntryRow
             title={t("favorites.title")}
             hint={props.favoriteCount > 0 ? t("favorites.count", { count: props.favoriteCount }) : t("favorites.empty")}
             onPress={() => selectRootTab("favorites")}
@@ -175,6 +184,7 @@ function SettingsRoot(props: {
   onChannels: () => void;
   onSources: () => void;
   onLive: () => void;
+  onMusic: () => void;
 }) {
   const phone = () => formFactor() === "phone";
   const section = () => props.section();
@@ -183,6 +193,7 @@ function SettingsRoot(props: {
   const pluginCount = () => listPlugins(uiLanguage()).length;
   const sourceCount = () => playbackSources().length;
   const liveSourceCount = () => liveSources().length;
+  const musicSourceCount = () => musicSources().length;
   const favoriteCount = () => favoriteItems().length;
 
   return (
@@ -204,10 +215,12 @@ function SettingsRoot(props: {
               pluginCount={pluginCount()}
               sourceCount={sourceCount()}
               liveSourceCount={liveSourceCount()}
+              musicSourceCount={musicSourceCount()}
               favoriteCount={favoriteCount()}
               onChannels={props.onChannels}
               onSources={props.onSources}
               onLive={props.onLive}
+              onMusic={props.onMusic}
             />
           }
         >
@@ -221,6 +234,7 @@ function SettingsRoot(props: {
               <CategoryButton label={t("settings.home_channels")} active={false} onPress={props.onChannels} />
               <CategoryButton label={t("settings.sources")} active={false} onPress={props.onSources} />
               <CategoryButton label={t("settings.live_sources")} active={false} onPress={props.onLive} />
+              <CategoryButton label={t("settings.music_sources")} active={false} onPress={props.onMusic} />
               <CategoryButton label={t("settings.plugins")} active={false} onPress={() => selectRootTab("plugins")} />
               <CategoryButton
                 label={t("settings.about")}
@@ -273,6 +287,11 @@ function SettingsRoot(props: {
                       onPress={props.onLive}
                     />
                     <EntryRow
+                      title={t("settings.music_sources")}
+                      hint={t("settings.music_sources_line", { count: musicSourceCount() })}
+                      onPress={props.onMusic}
+                    />
+                    <EntryRow
                       title={t("favorites.title")}
                       hint={favoriteCount() > 0 ? t("favorites.count", { count: favoriteCount() }) : t("favorites.empty")}
                       onPress={() => selectRootTab("favorites")}
@@ -312,12 +331,20 @@ export function SettingsPage() {
             <If
               when={section() === "live"}
               else={
-                <SettingsRoot
-                  section={section}
-                  onChannels={() => section.set("channels")}
-                  onSources={() => section.set("sources")}
-                  onLive={() => section.set("live")}
-                />
+                <If
+                  when={section() === "music"}
+                  else={
+                    <SettingsRoot
+                      section={section}
+                      onChannels={() => section.set("channels")}
+                      onSources={() => section.set("sources")}
+                      onLive={() => section.set("live")}
+                      onMusic={() => section.set("music")}
+                    />
+                  }
+                >
+                  <MusicSourcesPage onBack={() => section.set("general")} />
+                </If>
               }
             >
               <LiveSourcesPage onBack={() => section.set("general")} />

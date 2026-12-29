@@ -134,6 +134,10 @@ const METHODS = {
   resolver: { needed: ["resolve"], optional: [] },
   theme: { needed: ["get"], optional: [] },
   live: { needed: ["channels"], optional: [] },
+  music: {
+    needed: ["search", "getMediaSource"],
+    optional: ["validate", "getAlbumInfo", "getArtistWorks", "getTopLists", "getTopListDetail", "getLyric"],
+  },
 };
 
 /**

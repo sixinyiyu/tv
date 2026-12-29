@@ -49,6 +49,11 @@ export function TopNav() {
           active={rootTab() === "live"}
           onPress={() => selectRootTab("live")}
         />
+        <NavItem
+          label={t("music.title")}
+          active={rootTab() === "music"}
+          onPress={() => selectRootTab("music")}
+        />
         <Each of={enabledChannels()} key={(channel) => channel.id}>
           {(channel) => (
             <NavItem

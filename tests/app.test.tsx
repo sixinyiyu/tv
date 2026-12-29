@@ -3,8 +3,17 @@ import { expect, open, test } from "nsh/test";
 test("skeleton app renders the home shell", async () => {
   const app = await open("../App.tsx", { locale: "zh-CN" });
   await app.waitFor("首页");
-  expect(app.count("role:tab")).toBe(4);
+  expect(app.count("role:tab")).toBe(5);
   expect(app.shows("直播")).toBe(true);
+  expect(app.shows("音乐")).toBe(true);
+});
+
+test("music tab shows the add-music-source empty state", async () => {
+  const app = await open("../App.tsx", { locale: "zh-CN" });
+  await app.waitFor("首页");
+  await app.press("role:tab[音乐]");
+  await app.waitFor("还没有添加音乐源");
+  expect(app.shows("音乐源设置")).toBe(true);
 });
 
 test("live tab shows the add-live-source empty state", async () => {

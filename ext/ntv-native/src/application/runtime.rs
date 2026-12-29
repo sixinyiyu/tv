@@ -175,13 +175,16 @@ pub async fn validate(
     let (export, fields) = match scope {
         Scope::Plugin => ("validate".to_owned(), &manifest.settings),
         Scope::Instance => {
-            if !manifest.provides(Capability::Source) {
+            let capability = if manifest.provides(Capability::Source) {
+                Capability::Source
+            } else if manifest.provides(Capability::Live) {
+                Capability::Live
+            } else if manifest.provides(Capability::Music) {
+                Capability::Music
+            } else {
                 return Err(PluginError::Unsupported(Capability::Source));
-            }
-            (
-                format!("{}.validate", Capability::Source.key()),
-                &manifest.fields,
-            )
+            };
+            (format!("{}.validate", capability.key()), &manifest.fields)
         }
     };
     let value = match run(&manifest, plugin, &export, &[], services).await {

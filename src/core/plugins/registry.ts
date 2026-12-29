@@ -490,6 +490,16 @@ export function createLiveRef(plugin: PluginInfo, config: Record<string, string>
   return { source: plugin.source, config, cancel: ticket, language: uiLanguage() };
 }
 
+/** A PluginRef for a music source instance (its own config) with a fresh cancellation ticket. */
+export function createMusicRef(plugin: PluginInfo, config: Record<string, string>, signal?: AbortSignal): PluginRef {
+  const ticket = nextTicket();
+  if (signal) {
+    if (signal.aborted) Plugins.cancel(ticket);
+    else signal.addEventListener("abort", () => Plugins.cancel(ticket), { once: true });
+  }
+  return { source: plugin.source, config, cancel: ticket, language: uiLanguage() };
+}
+
 /** Calls `catalog.detail()` on `plugin`. */
 export function loadMediaDetail(plugin: PluginInfo, id: string, signal?: AbortSignal): Promise<MediaDetail | null> {
   return Catalog.detail(createPluginRef(plugin, signal), id);

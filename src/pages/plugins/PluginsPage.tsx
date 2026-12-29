@@ -47,12 +47,14 @@ const CAPABILITY_KEYS: Record<
   | "plugins.capability.resolver"
   | "plugins.capability.theme"
   | "plugins.capability.live"
+  | "plugins.capability.music"
 > = {
   catalog: "plugins.capability.catalog",
   source: "plugins.capability.source",
   resolver: "plugins.capability.resolver",
   theme: "plugins.capability.theme",
   live: "plugins.capability.live",
+  music: "plugins.capability.music",
 };
 
 function capabilityLabel(capability: Capability): string {

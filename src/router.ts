@@ -56,6 +56,7 @@ export type Route =
   | TvBoxTopicRoute
   | TvBoxLiveRoute
   | { name: "player" }
+  | { name: "music-player" }
   | { name: "playlist" };
 
 export const rootStack = createNavStack<Route>([{ name: "main" }]);
@@ -100,5 +101,10 @@ export const nav = {
   },
   openPlaylist() {
     rootStack.push({ name: "playlist" });
+  },
+  openMusicPlayer() {
+    const routes = rootStack.routes();
+    if (routes[routes.length - 1]?.name === "music-player") return;
+    rootStack.push({ name: "music-player" });
   },
 };

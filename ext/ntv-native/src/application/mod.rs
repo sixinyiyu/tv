@@ -4,6 +4,7 @@ pub mod builtins;
 pub mod catalog;
 pub mod live;
 pub mod login;
+pub mod music;
 pub mod resolver;
 pub mod runtime;
 pub mod source;

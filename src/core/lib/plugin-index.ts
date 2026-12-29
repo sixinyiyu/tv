@@ -7,7 +7,7 @@ import type { Capability } from "ntv-native";
 export const INDEX_FORMAT = 2;
 
 /** The extension points an index entry may announce (the host's `Capability`). */
-const CAPABILITIES: readonly Capability[] = ["catalog", "source", "resolver", "theme"];
+const CAPABILITIES: readonly Capability[] = ["catalog", "source", "resolver", "theme", "live", "music"];
 
 /** Why an index was refused (mapped to `plugins.index.*` texts by the UI). */
 export type PluginIndexError = "not_index" | "too_new" | "too_old" | "no_name" | "no_plugins";

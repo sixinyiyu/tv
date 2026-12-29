@@ -462,26 +462,18 @@ pub async fn search_effort(
         attempt.deadline = remaining;
         match search(plugin, attempt, keyword, page).await {
             Ok(result) if !result.items.is_empty() => {
-                if let Some((item, score)) = pick_source_match(target, &result.items) {
-                    return Ok(Some(SourceSearchCandidate {
-                        source_index: 0,
-                        keyword: keyword.clone(),
-                        item,
-                        score,
-                    }));
-                }
-                // Same loose fallback as the old UI matcher: when a source's first hit page has
-                // nothing that passes strict scoring, still try its top result instead of
-                // reporting "no source matched". Confident matches from other sources rank above
-                // this (score 0) entry.
-                if let Some(item) = result.items.into_iter().next() {
-                    return Ok(Some(SourceSearchCandidate {
-                        source_index: 0,
-                        keyword: keyword.clone(),
-                        item,
-                        score: 0,
-                    }));
-                }
+                // Never fall back to an unrelated first result: that produced "李鬼" sources
+                // (for example a 1000-episode series with the same broad search keyword).
+                return Ok(
+                    pick_source_match(target, &result.items).map(|(item, score)| {
+                        SourceSearchCandidate {
+                            source_index: 0,
+                            keyword: keyword.clone(),
+                            item,
+                            score,
+                        }
+                    }),
+                );
             }
             Ok(_) => {}
             Err(PluginError::Script(ScriptError::Cancelled)) => break,
@@ -698,23 +690,23 @@ mod tests {
     }
 
     #[test]
-    fn search_effort_falls_back_to_the_first_item_of_a_non_empty_page() {
+    fn search_effort_rejects_a_non_empty_page_without_a_title_match() {
         let p = plugin(
             r#"export const source = { search() { return { items: [{ id: "first", title: "无关作品", year: 2020 }] }; } };"#,
             "x",
         );
         let target = target("片7", "2020", SourceKind::Movie);
-        let hit = block_on(search_effort(
-            &p,
-            Services::offline(),
-            &["片7".to_owned()],
-            &target,
-            1,
-        ))
-        .unwrap()
-        .expect("non-empty page should still yield its first item");
-        assert_eq!(hit.item.id, "first");
-        assert_eq!(hit.score, 0);
+        assert!(
+            block_on(search_effort(
+                &p,
+                Services::offline(),
+                &["片7".to_owned()],
+                &target,
+                1,
+            ))
+            .unwrap()
+            .is_none()
+        );
     }
 
     #[test]

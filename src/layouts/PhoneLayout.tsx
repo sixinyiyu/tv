@@ -7,6 +7,7 @@ import { RootContent } from "./RootContent";
 
 const tabs = (): readonly TabItem<RootTab>[] => [
   { id: "home", label: t("main.home"), icon: "home" },
+  { id: "music", label: t("music.title"), icon: "mic" },
   { id: "live", label: t("live.title"), icon: "tv" },
   { id: "plugins", label: t("plugins.title"), icon: "grid" },
   { id: "settings", label: t("settings.title"), icon: "gear" },
@@ -17,7 +18,7 @@ export function PhoneLayout() {
     <Page title={t("main.home")} bar="none">
       <TabLayout
         items={tabs()}
-        selected={rootTab() === "live" ? "live" : rootTab() === "plugins" ? "plugins" : rootTab() === "settings" ? "settings" : "home"}
+        selected={rootTab() === "live" ? "live" : rootTab() === "music" ? "music" : rootTab() === "plugins" ? "plugins" : rootTab() === "settings" ? "settings" : "home"}
         onSelect={(id) => selectRootTab(id)}
       >
         <RootContent />

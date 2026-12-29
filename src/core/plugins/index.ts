@@ -35,6 +35,7 @@ export {
   validateSourceInstance,
   createSourceRef,
   createLiveRef,
+  createMusicRef,
   loadPluginRepository,
   missingSettings,
   readPluginManifest,

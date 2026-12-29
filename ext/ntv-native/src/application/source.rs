@@ -245,7 +245,10 @@ fn split_title_key(name: &str) -> (String, Option<u32>) {
                 if prefix.ends_with(marker) {
                     let base_end = digits_start - marker.len();
                     if base_end > 0
-                        && let Ok(season) = chars[digits_start..].iter().collect::<String>().parse::<u32>()
+                        && let Ok(season) = chars[digits_start..]
+                            .iter()
+                            .collect::<String>()
+                            .parse::<u32>()
                     {
                         let base: String = chars[..base_end].iter().collect();
                         return (base, Some(season));
@@ -258,9 +261,7 @@ fn split_title_key(name: &str) -> (String, Option<u32>) {
     // A trailing four-digit year is a metadata annotation, not part of the title.
     if len > 4 && chars[len - 4..].iter().all(|ch| ch.is_ascii_digit()) {
         let year: String = chars[len - 4..].iter().collect();
-        if (year.starts_with("19") || year.starts_with("20"))
-            && !chars[len - 5].is_ascii_digit()
-        {
+        if (year.starts_with("19") || year.starts_with("20")) && !chars[len - 5].is_ascii_digit() {
             let base: String = chars[..len - 4].iter().collect();
             return (base, None);
         }
@@ -313,7 +314,10 @@ pub fn score_source_item(target: &MatchTarget, item: &SourceItem) -> Option<i32>
     if !primary.is_empty() && names.iter().any(|name| name == &primary) {
         title_score = PRIMARY_TITLE_SCORE;
         exact_title = true;
-    } else if alternates.iter().any(|name| names.iter().any(|other| other == name)) {
+    } else if alternates
+        .iter()
+        .any(|name| names.iter().any(|other| other == name))
+    {
         title_score = ALIAS_TITLE_SCORE;
         exact_title = true;
     } else if !id_matched {

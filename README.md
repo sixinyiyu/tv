@@ -1,6 +1,6 @@
 # NTV 精简骨架（NSH）
 
-基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.11.0**（TSX + nshm Rust，mixed 模式）的精简应用骨架：保留最小可运行的布局、页面、组件、设计系统、核心基础设施、原生扩展与示例页面，用于后续按页面/模块扩展。
+基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.11.1**（TSX + nshm Rust，mixed 模式）的精简应用骨架：保留最小可运行的布局、页面、组件、设计系统、核心基础设施、原生扩展与示例页面，用于后续按页面/模块扩展。
 
 > 本仓库为精简骨架分支：原项目的大量业务页面、组件、文档与 CI 流水线已移除，仅保留骨架代码、`ext/` 原生扩展、`plugin-sdk/`、`tools/`、`locales/`、`assets/` 等运行与构建所需内容。
 
@@ -327,7 +327,7 @@ export const catalog = {
 
 | 工具 | 版本/说明 |
 |---|---|
-| nsh CLI | 严格 **0.11.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.11.0 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
+| nsh CLI | 严格 **0.11.1**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.11.1 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
 | Rust | 由 `rust-toolchain.toml` 锁定（rustup 自动安装） |
 | Node | 22+（`tools/*.mjs` 脚本；应用本身无 npm 依赖） |
 | Android 构建 | Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`、`ndk;27.1.12297006`）、JDK 17 |
@@ -382,7 +382,7 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 - 相对 import 解析检查、`src/components/ui/index.ts` 导出覆盖检查
 - Rust crate 可单独 `cargo check`（`ext/*`）
 
-`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.11.0 及对应 SDK/JDK 的环境执行。
+`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.11.1 及对应 SDK/JDK 的环境执行。
 
 ---
 

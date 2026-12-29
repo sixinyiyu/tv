@@ -19,6 +19,17 @@ function parseDisabled(raw: unknown): string[] | null {
 
 const disabledStore = persisted<string[]>(CHANNELS_STORAGE_KEY, [], parseDisabled);
 const channelsSignal = signal<Channel[]>([]);
+const curatedSchedule = signal(0);
+
+/** Monotonic tick used to re-check Le优选 `schedule` windows without restarting the app. */
+export function curatedScheduleTick(): number {
+  return curatedSchedule();
+}
+
+/** Triggers a periodic schedule re-check (called by the channel loader's timer). */
+export function refreshCuratedSchedule(): void {
+  curatedSchedule.update((value) => value + 1);
+}
 
 /** Channels declared by the current home catalog plugin, in the plugin's order (reactive). */
 export function pluginChannels(): Channel[] {

@@ -1,6 +1,7 @@
 // Watch history (持久化): one entry per media, updated by the player's progress events; feeds the
 // home page's 继续观看 row and the history page.
 import { persisted } from "../store/persist";
+import type { PlayItem } from "./session";
 
 export interface HistoryEntry {
   key: string;
@@ -15,10 +16,50 @@ export interface HistoryEntry {
   /** Total duration in seconds (0 when unknown). */
   duration: number;
   updatedAt: number;
+  /** Last played queue item, kept so "play" can retry the previous URL before matching sources. */
+  playback?: PlayItem;
 }
 
 export const HISTORY_STORAGE_KEY = "ntv.history.v1";
 const MAX_ENTRIES = 30;
+
+function parsePlayback(raw: unknown): PlayItem | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const value = raw as Record<string, unknown>;
+  if (typeof value.episodeUrl !== "string" || !value.episodeUrl.trim()) return undefined;
+  if (typeof value.sourceId !== "string" || typeof value.pluginId !== "string") return undefined;
+  const headers: Record<string, string> = {};
+  if (typeof value.headers === "object" && value.headers !== null) {
+    for (const [key, entry] of Object.entries(value.headers as Record<string, unknown>)) {
+      if (typeof entry === "string") headers[key] = entry;
+    }
+  }
+  const subtitleFormats = new Set(["auto", "srt", "ass", "ssa", "vtt", "sup", "sub", "idx", "smi", "ttml", "lrc"]);
+  const subtitles = Array.isArray(value.subtitles)
+    ? value.subtitles.filter((entry): entry is PlayItem["subtitles"][number] => {
+        if (typeof entry !== "object" || entry === null) return false;
+        const subtitle = entry as { url?: unknown; format?: unknown };
+        return typeof subtitle.url === "string" && typeof subtitle.format === "string" && subtitleFormats.has(subtitle.format);
+      })
+    : [];
+  return {
+    sourceId: value.sourceId,
+    pluginId: value.pluginId,
+    sourceName: typeof value.sourceName === "string" ? value.sourceName : "",
+    lineName: typeof value.lineName === "string" ? value.lineName : "",
+    episodeName: typeof value.episodeName === "string" ? value.episodeName : "",
+    episodeUrl: value.episodeUrl,
+    resolve: value.resolve === true,
+    key: typeof value.key === "string" ? value.key : null,
+    connections:
+      typeof value.connections === "number" && Number.isFinite(value.connections)
+        ? Math.min(8, Math.max(1, Math.floor(value.connections)))
+        : 1,
+    subtitles,
+    headers,
+    live: value.live === true,
+  };
+}
 
 function parseHistory(raw: unknown): HistoryEntry[] | null {
   if (!Array.isArray(raw)) return null;
@@ -38,6 +79,7 @@ function parseHistory(raw: unknown): HistoryEntry[] | null {
       progress: typeof r.progress === "number" && Number.isFinite(r.progress) ? r.progress : 0,
       duration: typeof r.duration === "number" && Number.isFinite(r.duration) ? r.duration : 0,
       updatedAt: typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) ? r.updatedAt : 0,
+      playback: parsePlayback(r.playback),
     });
   }
   return out;

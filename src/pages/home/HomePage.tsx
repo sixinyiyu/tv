@@ -19,7 +19,14 @@ import {
   pluginConfigOf,
   saveHomeCache,
 } from "../../core/plugins";
-import { activeChannel, enabledChannels, probeCatalogPref, selectChannel, selectRootTab } from "../../core/prefs";
+import {
+  activeChannel,
+  curatedScheduleTick,
+  enabledChannels,
+  probeCatalogPref,
+  selectChannel,
+  selectRootTab,
+} from "../../core/prefs";
 import {
   Button,
   Card,
@@ -45,6 +52,8 @@ interface HomeSource {
   config: string;
   /** Whether to hide empty list rows before rendering. */
   probe: boolean;
+  /** Re-evaluates Le优选 time windows when the schedule tick changes. */
+  refresh: number;
 }
 
 function ChannelChip(props: { label: string; active: boolean; onPress: () => void }) {
@@ -96,12 +105,14 @@ function ContinueCard(props: { entry: HistoryEntry; onPress: () => void }) {
   );
 }
 
-function ContinueRow(props: { entries: HistoryEntry[]; onOpen: (entry: HistoryEntry) => void }) {
+function ContinueRow(props: { entries: HistoryEntry[]; showAll: boolean; onOpen: (entry: HistoryEntry) => void }) {
   return (
     <View class={`flex-col ${GAP.compact}`}>
       <View class={`flex-row items-center justify-between ${gutterX()}`}>
         <Text class="text-[21px] font-bold text-foreground">{t("home.continue")}</Text>
-        <Button label={t("common.see_all")} variant="ghost" size="sm" onPress={() => selectRootTab("history")} />
+        <If when={props.showAll}>
+          <Button label={t("common.see_all")} variant="ghost" size="sm" onPress={() => selectRootTab("history")} />
+        </If>
       </View>
       <Scroll horizontal class="w-full" scrollbar={false}>
         <View class={`flex-row ${GAP.element} px-1 py-1`}>
@@ -189,7 +200,12 @@ export function HomePage() {
   const source = computed<HomeSource | null>(() => {
     const plugin = catalog();
     if (!plugin || missingSettings(plugin).length > 0) return null;
-    return { plugin, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)), probe: probeCatalogPref() };
+    return {
+      plugin,
+      config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)),
+      probe: probeCatalogPref(),
+      refresh: plugin.id === "curated" ? curatedScheduleTick() : 0,
+    };
   });
 
   const home = resource<HomeSource | null, Section[] | null>(source, async (input, info) => {
@@ -255,7 +271,14 @@ export function HomePage() {
   const visibleOnTop = () => mainRouteIsTop(rootStack.routes());
   const refresh = () => home.refetch();
   const goPlugins = () => selectRootTab("plugins");
-  const history = () => watchHistory().slice(0, 8);
+  // The home "continue watching" row belongs to the active home source only; history from another
+  // catalog/TVBox source is still available on the dedicated history page.
+  const sourceHistory = () => {
+    const plugin = catalog();
+    const all = watchHistory();
+    return plugin ? all.filter((entry) => entry.pluginId === plugin.id) : all;
+  };
+  const history = () => sourceHistory().slice(0, 8);
   const phone = () => formFactor() === "phone";
   const headingSize = () => (formFactor() === "tv" ? 27 : 21);
   const contentStyle = computed(() => ({ paddingTop: 16, paddingBottom: 24, rowGap: 24 }));
@@ -316,6 +339,7 @@ export function HomePage() {
       <If when={history().length > 0}>
         <ContinueRow
           entries={history()}
+          showAll={sourceHistory().length > 8}
           onOpen={(entry) => nav.openDetail(entry.pluginId, entry.mediaId, entry.title)}
         />
       </If>

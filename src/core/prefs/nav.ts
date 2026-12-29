@@ -43,3 +43,8 @@ export function selectChannel(next: HomeView): void {
   if (tab() !== "home") tab.set("home");
   if (channel() !== next) channel.set(next);
 }
+
+/** Returns the home content channel to the dynamic home page without switching the root tab. */
+export function resetActiveChannel(): void {
+  if (channel() !== "home") channel.set("home");
+}

@@ -2,6 +2,7 @@
 // episodes page and shared by the player page and the playlist page.
 import { signal } from "nsh";
 import type { Media, Subtitle } from "ntv-native";
+import type { MatchHints } from "../sources/match";
 
 /** One queued episode. */
 export interface PlayItem {
@@ -21,6 +22,14 @@ export interface PlayItem {
   live?: boolean;
 }
 
+/** Where to go when a history-replayed URL no longer plays and sources must be matched instead. */
+export interface PlaybackFallback {
+  pluginId: string;
+  mediaId: string;
+  title: string;
+  hints?: MatchHints;
+}
+
 export interface PlaybackSession {
   title: string;
   mediaId: string;
@@ -28,6 +37,8 @@ export interface PlaybackSession {
   media: Media;
   items: PlayItem[];
   index: number;
+  /** Set only when replaying a saved watch-history URL; a play failure falls back to source matching. */
+  fallback?: PlaybackFallback;
 }
 
 const sessionStore = signal<PlaybackSession | null>(null);

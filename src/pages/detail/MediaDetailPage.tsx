@@ -20,6 +20,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { isFavorite, toggleFavorite } from "../../core/library/favorites";
 import { findPluginById, loadMediaDetail, loadRelated } from "../../core/plugins";
+import { playMediaDirect, playMediaPreferred } from "../../core/playback/direct";
 import { matchHintsFromDetail } from "../../core/sources/match";
 import { nav, type DetailRoute } from "../../router";
 
@@ -245,14 +246,23 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
   const openEpisodes = () => {
     const info = plugin();
     const loaded = detail();
-    if (info) {
-      nav.openEpisodes(
-        info.id,
-        props.route.mediaId,
-        props.route.title,
-        loaded ? matchHintsFromDetail(loaded) : undefined,
-      );
-    }
+    if (!info) return;
+    // A catalog entry with its own play URLs has no need for playback-source matching.
+    if (loaded && playMediaDirect(info.id, loaded.media)) return;
+    nav.openEpisodes(
+      info.id,
+      props.route.mediaId,
+      props.route.title,
+      loaded ? matchHintsFromDetail(loaded) : undefined,
+    );
+  };
+  const openPlay = () => {
+    const info = plugin();
+    const loaded = detail();
+    if (!info) return;
+    const hints = loaded ? matchHintsFromDetail(loaded) : undefined;
+    if (loaded && playMediaPreferred(info.id, loaded.media, props.route.mediaId, hints)) return;
+    nav.openEpisodes(info.id, props.route.mediaId, props.route.title, hints);
   };
   const toggleFav = () => {
     const d = detail();
@@ -364,7 +374,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                               {(overview) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{overview()}</Text>}
                             </If>
                             <View class="flex-row flex-wrap items-center gap-2 pt-1">
-                              <Button label={t("detail.play")} icon="play" variant="primary" onPress={openEpisodes} />
+                              <Button label={t("detail.play")} icon="play" variant="primary" onPress={openPlay} />
                               <Button
                                 label={favorite() ? t("media.unfavorite") : t("media.favorite")}
                                 icon="heart"

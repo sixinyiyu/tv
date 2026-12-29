@@ -25,3 +25,28 @@ test("match targets fill empty hints with stable defaults", () => {
     people: [],
   });
 });
+
+test("season-qualified titles search their base title first", () => {
+  expect(
+    matchKeywords({
+      title: "地球脉动 第一季",
+      originalTitle: "Planet Earth",
+      aliases: [],
+      year: "2006",
+      kind: "tv",
+      ids: {},
+      people: [],
+    }),
+  ).toEqual(["地球脉动", "地球脉动 第一季", "Planet Earth"]);
+  expect(
+    matchKeywords({
+      title: "地球脉动 第一季",
+      originalTitle: null,
+      aliases: [],
+      year: null,
+      kind: null,
+      ids: {},
+      people: [],
+    }),
+  ).toEqual(["地球脉动", "地球脉动 第一季"]);
+});

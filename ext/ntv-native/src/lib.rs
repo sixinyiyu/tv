@@ -272,7 +272,7 @@ impl Sources {
             return Ok(Vec::new());
         }
         let page = page.unwrap_or(1).max(1);
-        let concurrency = concurrency.unwrap_or(4).clamp(1, 8) as usize;
+        let concurrency = concurrency.unwrap_or(6).clamp(1, 12) as usize;
         let results: Vec<Option<SourceSearchCandidate>> = futures::stream::iter(
             sources
                 .into_iter()

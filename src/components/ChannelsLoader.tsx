@@ -4,12 +4,34 @@
 import { computed, effect, resource, View } from "nsh";
 import { uiLanguage } from "../core/i18n";
 import { homeCatalog, loadCatalogChannels, pluginConfigOf, probeCatalogChannels } from "../core/plugins";
-import { probeCatalogPref, setPluginChannels } from "../core/prefs";
+import {
+  activeChannel,
+  curatedScheduleTick,
+  probeCatalogPref,
+  refreshCuratedSchedule,
+  resetActiveChannel,
+  setPluginChannels,
+} from "../core/prefs";
 
 export function ChannelsLoader() {
+  // Curated channels can have time-based visibility (`schedule` in Le优选 JSON); re-read them
+  // periodically so a channel appears/disappears at its window boundary without an app restart.
+  effect(() => {
+    const plugin = homeCatalog(uiLanguage());
+    if (!plugin || plugin.id !== "curated") return;
+    const timer = setInterval(() => refreshCuratedSchedule(), 60_000);
+    return () => clearInterval(timer);
+  });
+
   const source = computed(() => {
     const plugin = homeCatalog(uiLanguage());
-    return plugin ? { id: plugin.id, config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)), probe: probeCatalogPref() } : null;
+    if (!plugin) return null;
+    return {
+      id: plugin.id,
+      config: JSON.stringify(plugin.config ?? pluginConfigOf(plugin.id)),
+      probe: probeCatalogPref(),
+      refresh: plugin.id === "curated" ? curatedScheduleTick() : 0,
+    };
   });
 
   const channels = resource(source, async (input, info) => {
@@ -36,7 +58,11 @@ export function ChannelsLoader() {
       return;
     }
     const value = channels();
-    if (value !== undefined) setPluginChannels(value);
+    if (value !== undefined) {
+      setPluginChannels(value);
+      const current = activeChannel();
+      if (current !== "home" && !value.some((channel) => channel.id === current)) resetActiveChannel();
+    }
   });
 
   return <View />;

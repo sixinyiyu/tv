@@ -2,7 +2,9 @@
 // channels (`Section.layout === "live"`). Reuses the player page and playback session so the
 // controls, history and playlist work exactly like source-matched playback.
 import type { LiveChannel, Media } from "ntv-native";
+import type { MatchHints } from "../sources/match";
 import { nav } from "../../router";
+import { findHistory } from "./history";
 import { startPlayback, type PlayItem, type PlaybackSession } from "./session";
 
 /** Starts playing a media entry's embedded lines; returns false when there is nothing to play. */
@@ -83,4 +85,44 @@ export function playLiveChannel(pluginId: string, channel: LiveChannel): boolean
   startPlayback(session);
   nav.openPlayer();
   return true;
+}
+
+/**
+ * Plays the URL saved in watch history for this media, before trying to match playback sources.
+ * A play failure from this session is routed back to the episode picker by the player.
+ */
+export function playHistoryReplay(
+  pluginId: string,
+  media: Media,
+  mediaId: string,
+  hints?: MatchHints,
+): boolean {
+  const entry = findHistory(`${pluginId}:${mediaId}`);
+  const item = entry?.playback;
+  if (!entry || !item || !item.episodeUrl.trim()) return false;
+  const session: PlaybackSession = {
+    title: media.title,
+    mediaId,
+    pluginId,
+    media,
+    items: [item],
+    index: 0,
+    fallback: { pluginId, mediaId, title: media.title, hints },
+  };
+  startPlayback(session);
+  nav.openPlayer();
+  return true;
+}
+
+/**
+ * Play-button priority for a catalog media: its own embedded play URL first, then the URL from
+ * watch history. Returns false when neither is available so the caller can open source matching.
+ */
+export function playMediaPreferred(
+  pluginId: string,
+  media: Media,
+  mediaId: string,
+  hints?: MatchHints,
+): boolean {
+  return playMediaDirect(pluginId, media) || playHistoryReplay(pluginId, media, mediaId, hints);
 }

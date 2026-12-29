@@ -62,7 +62,7 @@ pub struct Engine {
 /// At least this many plugin threads so one slow plugin never stalls every call.
 const MIN_THREADS: usize = 2;
 /// Upper bound on plugin threads (each call owns a QuickJS runtime and few responses arrive at once).
-const MAX_THREADS: usize = 4;
+const MAX_THREADS: usize = 8;
 /// Worker stack size: QuickJS caps itself at 1 MiB, leaving headroom for host functions and parsing.
 const STACK_SIZE: usize = 8 * 1024 * 1024;
 /// Queue or compute time beyond this is logged as a warning.

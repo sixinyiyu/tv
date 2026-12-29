@@ -22,14 +22,21 @@ use crate::{
 pub const MAX_MATCH_KEYWORDS: usize = 4;
 
 /// Minimum score an accepted candidate must reach (external ID matches bypass it).
-pub const MIN_MATCH_SCORE: i32 = 90;
+///
+/// An exact title match alone is enough: playable sources often omit `year` or `kind` on search
+/// items, so requiring corroborating metadata rejected perfectly valid hits.
+pub const MIN_MATCH_SCORE: i32 = 80;
+
+/// Maximum time one source may spend trying its match keywords during a batch match.
+const MATCH_SOURCE_BUDGET: std::time::Duration = std::time::Duration::from_secs(12);
 
 const ID_MATCH_SCORE: i32 = 200;
-const PRIMARY_TITLE_SCORE: i32 = 70;
-const ALIAS_TITLE_SCORE: i32 = 65;
-const SAME_YEAR_SCORE: i32 = 25;
+const PRIMARY_TITLE_SCORE: i32 = 100;
+const ALIAS_TITLE_SCORE: i32 = 90;
+const SEASON_TITLE_SCORE: i32 = 85;
+const SAME_YEAR_SCORE: i32 = 20;
 const NEAR_YEAR_SCORE: i32 = 10;
-const SAME_KIND_SCORE: i32 = 15;
+const SAME_KIND_SCORE: i32 = 10;
 const PEOPLE_SCORE: i32 = 5;
 
 /// Catalog-side identity hints used to score playback-source search results.
@@ -132,19 +139,145 @@ fn parse_year(value: Option<&str>) -> Option<i32> {
     None
 }
 
+fn chinese_number(text: &str) -> Option<u32> {
+    let mut total = 0u32;
+    let mut current = 0u32;
+    for ch in text.chars() {
+        let digit = match ch {
+            '零' | '〇' => 0,
+            '一' => 1,
+            '二' | '两' => 2,
+            '三' => 3,
+            '四' => 4,
+            '五' => 5,
+            '六' => 6,
+            '七' => 7,
+            '八' => 8,
+            '九' => 9,
+            '十' => {
+                total += if current == 0 { 10 } else { current * 10 };
+                current = 0;
+                continue;
+            }
+            _ => return None,
+        };
+        current = current * 10 + digit;
+    }
+    Some(total + current)
+}
+
+fn season_number(text: &str) -> Option<u32> {
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().all(|ch| ch.is_ascii_digit()) {
+        return text.parse().ok();
+    }
+    chinese_number(text)
+}
+
+/// Splits a normalized title into its base name and an optional explicit season/part number.
+///
+/// Sources commonly name a season as “地球脉动 第一季” while search results only say “地球脉动”
+/// (or the other way around). The season marker is not an identity difference, but two explicit
+/// and different seasons are. Ordinary sequel suffixes such as “流浪地球2” are left untouched.
+fn split_title_key(name: &str) -> (String, Option<u32>) {
+    let lower = name.to_lowercase();
+    let chars: Vec<char> = lower.chars().collect();
+    let len = chars.len();
+    if len == 0 {
+        return (String::new(), None);
+    }
+
+    // Chinese season/part suffix: 第<number>季/部/辑 (the 第 is optional in the compact form).
+    if matches!(chars[len - 1], '季' | '部' | '辑') {
+        let mut start = len - 1;
+        while start > 0 {
+            let ch = chars[start - 1];
+            if ch.is_ascii_digit()
+                || matches!(
+                    ch,
+                    '零' | '〇'
+                        | '一'
+                        | '二'
+                        | '两'
+                        | '三'
+                        | '四'
+                        | '五'
+                        | '六'
+                        | '七'
+                        | '八'
+                        | '九'
+                        | '十'
+                        | '百'
+                )
+            {
+                start -= 1;
+            } else {
+                break;
+            }
+        }
+        if start < len - 1 {
+            let number: String = chars[start..len - 1].iter().collect();
+            let base_end = if start > 0 && chars[start - 1] == '第' {
+                start - 1
+            } else {
+                start
+            };
+            if base_end > 0
+                && let Some(season) = season_number(&number)
+            {
+                let base: String = chars[..base_end].iter().collect();
+                return (base, Some(season));
+            }
+        }
+    }
+
+    // English season suffix: season1 / series 2.
+    if chars.last().is_some_and(|ch| ch.is_ascii_digit()) {
+        let digits_start = chars
+            .iter()
+            .rposition(|ch| !ch.is_ascii_digit())
+            .map_or(0, |index| index + 1);
+        for marker in ["season", "series"] {
+            if digits_start > marker.len() {
+                let prefix: String = chars[..digits_start].iter().collect();
+                if prefix.ends_with(marker) {
+                    let base_end = digits_start - marker.len();
+                    if base_end > 0
+                        && let Ok(season) = chars[digits_start..].iter().collect::<String>().parse::<u32>()
+                    {
+                        let base: String = chars[..base_end].iter().collect();
+                        return (base, Some(season));
+                    }
+                }
+            }
+        }
+    }
+
+    // A trailing four-digit year is a metadata annotation, not part of the title.
+    if len > 4 && chars[len - 4..].iter().all(|ch| ch.is_ascii_digit()) {
+        let year: String = chars[len - 4..].iter().collect();
+        if (year.starts_with("19") || year.starts_with("20"))
+            && !chars[len - 5].is_ascii_digit()
+        {
+            let base: String = chars[..len - 4].iter().collect();
+            return (base, None);
+        }
+    }
+
+    (lower, None)
+}
+
 /// Scores one search result, returning `None` when it must not be accepted.
 ///
-/// Hard rejections: trailers/extras, movie-vs-tv conflicts, unrelated titles, conflicting external
-/// IDs, and years more than one apart. Exact title (or original title/alias) and an external ID are
-/// the only identity anchors; mere containment never matches.
+/// Hard rejections: trailers/extras, unrelated titles and conflicting external IDs. A title
+/// anchor (exact normalized title, original title/alias, or a season/part-insensitive title) is
+/// required; year, kind and people only add score instead of gating acceptance, because many
+/// sources omit or misclassify them on search results.
 pub fn score_source_item(target: &MatchTarget, item: &SourceItem) -> Option<i32> {
     let item_kind = item.kind;
     if item_kind == Some(SourceKind::Extra) {
-        return None;
-    }
-    if let (Some(target_kind), Some(kind)) = (target.kind, item_kind)
-        && target_kind != kind
-    {
         return None;
     }
 
@@ -165,28 +298,46 @@ pub fn score_source_item(target: &MatchTarget, item: &SourceItem) -> Option<i32>
     }
 
     let primary = normalize_name(&target.title);
-    let alternates: HashSet<String> =
-        std::iter::once(target.original_title.as_deref().unwrap_or(""))
-            .chain(target.aliases.iter().map(String::as_str))
-            .map(normalize_name)
-            .filter(|name| !name.is_empty())
-            .collect();
-    let names: HashSet<String> = std::iter::once(item.title.as_str())
+    let alternates: Vec<String> = std::iter::once(target.original_title.as_deref().unwrap_or(""))
+        .chain(target.aliases.iter().map(String::as_str))
+        .map(normalize_name)
+        .filter(|name| !name.is_empty())
+        .collect();
+    let names: Vec<String> = std::iter::once(item.title.as_str())
         .chain(item.aliases.iter().map(String::as_str))
         .map(normalize_name)
         .filter(|name| !name.is_empty())
         .collect();
     let mut title_score = 0;
     let mut exact_title = false;
-    if !primary.is_empty() && names.contains(&primary) {
+    if !primary.is_empty() && names.iter().any(|name| name == &primary) {
         title_score = PRIMARY_TITLE_SCORE;
         exact_title = true;
-    } else if names.iter().any(|name| alternates.contains(name)) {
+    } else if alternates.iter().any(|name| names.iter().any(|other| other == name)) {
         title_score = ALIAS_TITLE_SCORE;
         exact_title = true;
     } else if !id_matched {
-        // A containment relation (for example “流浪地球” vs “流浪地球2”) is not an identity anchor.
-        return None;
+        let (target_base, target_season) = split_title_key(&primary);
+        if target_base.is_empty() {
+            return None;
+        }
+        for name in &names {
+            let (item_base, item_season) = split_title_key(name);
+            if item_base != target_base {
+                continue;
+            }
+            if let (Some(left), Some(right)) = (target_season, item_season)
+                && left != right
+            {
+                continue;
+            }
+            title_score = SEASON_TITLE_SCORE;
+            exact_title = true;
+            break;
+        }
+        if !exact_title {
+            return None;
+        }
     }
 
     let target_year = parse_year(target.year.as_deref());
@@ -194,9 +345,6 @@ pub fn score_source_item(target: &MatchTarget, item: &SourceItem) -> Option<i32>
     let mut year_score = 0;
     if let (Some(target_year), Some(item_year)) = (target_year, item_year) {
         let difference = (target_year - item_year).abs();
-        if difference > 1 && !id_matched {
-            return None;
-        }
         if difference == 0 {
             year_score = SAME_YEAR_SCORE;
         } else if difference == 1 {
@@ -298,7 +446,9 @@ pub async fn search_effort(
     page: u32,
 ) -> Result<Option<SourceSearchCandidate>, PluginError> {
     let started = std::time::Instant::now();
-    let budget = services.deadline;
+    // Cap one source's attempt so a hanging site cannot hold up the whole batch for the full
+    // plugin call deadline.
+    let budget = services.deadline.min(MATCH_SOURCE_BUDGET);
     for keyword in keywords {
         let remaining = budget.saturating_sub(started.elapsed());
         if remaining.is_zero() {
@@ -308,16 +458,26 @@ pub async fn search_effort(
         attempt.deadline = remaining;
         match search(plugin, attempt, keyword, page).await {
             Ok(result) if !result.items.is_empty() => {
-                return Ok(
-                    pick_source_match(target, &result.items).map(|(item, score)| {
-                        SourceSearchCandidate {
-                            source_index: 0,
-                            keyword: keyword.clone(),
-                            item,
-                            score,
-                        }
-                    }),
-                );
+                if let Some((item, score)) = pick_source_match(target, &result.items) {
+                    return Ok(Some(SourceSearchCandidate {
+                        source_index: 0,
+                        keyword: keyword.clone(),
+                        item,
+                        score,
+                    }));
+                }
+                // Same loose fallback as the old UI matcher: when a source's first hit page has
+                // nothing that passes strict scoring, still try its top result instead of
+                // reporting "no source matched". Confident matches from other sources rank above
+                // this (score 0) entry.
+                if let Some(item) = result.items.into_iter().next() {
+                    return Ok(Some(SourceSearchCandidate {
+                        source_index: 0,
+                        keyword: keyword.clone(),
+                        item,
+                        score: 0,
+                    }));
+                }
             }
             Ok(_) => {}
             Err(PluginError::Script(ScriptError::Cancelled)) => break,
@@ -534,29 +694,46 @@ mod tests {
     }
 
     #[test]
-    fn scoring_accepts_exact_title_and_rejects_conflicts() {
+    fn search_effort_falls_back_to_the_first_item_of_a_non_empty_page() {
+        let p = plugin(
+            r#"export const source = { search() { return { items: [{ id: "first", title: "无关作品", year: 2020 }] }; } };"#,
+            "x",
+        );
+        let target = target("片7", "2020", SourceKind::Movie);
+        let hit = block_on(search_effort(
+            &p,
+            Services::offline(),
+            &["片7".to_owned()],
+            &target,
+            1,
+        ))
+        .unwrap()
+        .expect("non-empty page should still yield its first item");
+        assert_eq!(hit.item.id, "first");
+        assert_eq!(hit.score, 0);
+    }
+
+    #[test]
+    fn scoring_accepts_exact_title_and_prefers_corroborated_metadata() {
         let target = target("流浪地球", "2019", SourceKind::Movie);
-        assert!(
-            score_source_item(
-                &target,
-                &item("a", "流浪地球", Some("2019"), Some(SourceKind::Movie)),
-            )
-            .is_some()
-        );
-        assert!(
-            score_source_item(
-                &target,
-                &item("a", "流浪地球", Some("2023"), Some(SourceKind::Movie)),
-            )
-            .is_none()
-        );
-        assert!(
-            score_source_item(
-                &target,
-                &item("a", "流浪地球", Some("2019"), Some(SourceKind::Tv)),
-            )
-            .is_none()
-        );
+        let exact = score_source_item(
+            &target,
+            &item("a", "流浪地球", Some("2019"), Some(SourceKind::Movie)),
+        )
+        .expect("exact title and year");
+        // Year/kind mismatches no longer hard-reject a title match, but rank below a corroborated one.
+        let wrong_year = score_source_item(
+            &target,
+            &item("a", "流浪地球", Some("2023"), Some(SourceKind::Movie)),
+        )
+        .expect("exact title with a different source year");
+        let wrong_kind = score_source_item(
+            &target,
+            &item("a", "流浪地球", Some("2019"), Some(SourceKind::Tv)),
+        )
+        .expect("exact title with a different source category");
+        assert!(exact > wrong_year, "{exact} > {wrong_year}");
+        assert!(exact > wrong_kind, "{exact} > {wrong_kind}");
         assert!(
             score_source_item(
                 &target,
@@ -568,6 +745,40 @@ mod tests {
             score_source_item(
                 &target,
                 &item("a", "流浪地球2", Some("2019"), Some(SourceKind::Movie)),
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn scoring_accepts_season_suffix_variants_but_rejects_different_seasons() {
+        let series = target("地球脉动 第一季", "2006", SourceKind::Tv);
+        assert!(
+            score_source_item(
+                &series,
+                &item("a", "地球脉动", Some("2006"), Some(SourceKind::Tv)),
+            )
+            .is_some()
+        );
+        assert!(
+            score_source_item(
+                &series,
+                &item("a", "地球脉动 第二季", Some("2006"), Some(SourceKind::Tv)),
+            )
+            .is_none()
+        );
+        let bare = target("地球脉动", "2006", SourceKind::Tv);
+        assert!(
+            score_source_item(
+                &bare,
+                &item("a", "地球脉动 第一季", Some("2006"), Some(SourceKind::Tv)),
+            )
+            .is_some()
+        );
+        assert!(
+            score_source_item(
+                &target("流浪地球2", "2019", SourceKind::Movie),
+                &item("a", "流浪地球", Some("2019"), Some(SourceKind::Movie)),
             )
             .is_none()
         );
@@ -604,14 +815,18 @@ mod tests {
     }
 
     #[test]
-    fn scoring_requires_enough_evidence_when_year_or_kind_is_missing() {
+    fn scoring_accepts_exact_title_when_year_or_kind_is_missing() {
         let target = target("流浪地球", "2019", SourceKind::Movie);
         assert!(
             score_source_item(
                 &target,
                 &item("a", "流浪地球", None, Some(SourceKind::Movie)),
             )
-            .is_none()
+            .is_some()
+        );
+        assert!(
+            score_source_item(&target, &item("a", "流浪地球", None, None)).is_some(),
+            "a bare title hit from a source that omits metadata must still match"
         );
         assert!(score_source_item(&target, &item("b", "流浪地球", Some("2019"), None),).is_some());
     }

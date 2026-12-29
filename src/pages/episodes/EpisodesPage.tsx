@@ -45,7 +45,7 @@ interface LineChoice {
 
 /** Only the highest-scoring matched sources get their full lines/episodes loaded. */
 const MAX_DETAIL_SOURCES = 12;
-const DETAIL_CONCURRENCY = 4;
+const DETAIL_CONCURRENCY = 6;
 
 async function mapLimit<T, R>(
   items: readonly T[],

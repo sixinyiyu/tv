@@ -4,6 +4,7 @@ export {
   activeChannel,
   selectRootTab,
   selectChannel,
+  resetActiveChannel,
   settingsSection,
   openSettingsSection,
   type RootTab,
@@ -20,6 +21,8 @@ export {
   pluginChannels,
   setChannelDisabled,
   setPluginChannels,
+  curatedScheduleTick,
+  refreshCuratedSchedule,
   type ChannelDef,
 } from "./channels";
 export { languagePref, setLanguagePref, languageLocale, LANGUAGE_STORAGE_KEY, type LanguagePref } from "./language";

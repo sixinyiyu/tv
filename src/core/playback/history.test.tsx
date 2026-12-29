@@ -42,3 +42,30 @@ test("recordHistory can be found back by media key", () => {
   expect(found?.episodeName).toBe("第3集");
   expect(findHistory("missing-key")).toBe(null);
 });
+
+test("recordHistory keeps the last playback item for replay", () => {
+  const key = `test-history-replay-${Date.now()}`;
+  recordHistory({
+    key,
+    pluginId: "p",
+    mediaId: "m",
+    title: "测试影片",
+    progress: 42,
+    duration: 100,
+    playback: {
+      sourceId: "p:direct",
+      pluginId: "p",
+      sourceName: "线路1",
+      lineName: "线路1",
+      episodeName: "正片",
+      episodeUrl: "https://example.com/movie.m3u8",
+      resolve: false,
+      key: null,
+      connections: 1,
+      subtitles: [],
+      headers: {},
+      live: false,
+    },
+  });
+  expect(findHistory(key)?.playback?.episodeUrl).toBe("https://example.com/movie.m3u8");
+});

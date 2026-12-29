@@ -18,7 +18,7 @@ import {
 } from "../../core/playback/session";
 import { listPlugins, resolveSourceUrl } from "../../core/plugins";
 import { findPlaybackSource } from "../../core/sources";
-import { nav } from "../../router";
+import { nav, rootStack } from "../../router";
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
@@ -120,6 +120,28 @@ export function PlayerPage() {
   };
   const buffering = signal(false);
   const error = signal<string | null>(null);
+  let fallbacking = false;
+  /** A history-replayed URL that fails falls back to normal playback-source matching. */
+  const fallbackToMatching = () => {
+    if (fallbacking) return;
+    const fallback = session()?.fallback;
+    if (!fallback) return;
+    fallbacking = true;
+    error.set(null);
+    rootStack.replace({
+      name: "episodes",
+      pluginId: fallback.pluginId,
+      mediaId: fallback.mediaId,
+      title: fallback.title,
+      hints: fallback.hints,
+    });
+  };
+  effect(() => {
+    if (playback.error() === undefined || playback() || !session()?.fallback) return;
+    // Defer navigation out of the reactive effect so the route change runs as a normal update.
+    const timer = setTimeout(() => fallbackToMatching(), 0);
+    return () => clearTimeout(timer);
+  });
   const currentTime = signal(0);
   const duration = signal(0);
   let playerRef: NativeComponentRef | undefined;
@@ -207,6 +229,7 @@ export function PlayerPage() {
       episodeName: currentItem.episodeName,
       progress: time,
       duration: total,
+      playback: { ...currentItem },
     });
     lastHistorySave = time;
   };
@@ -307,7 +330,12 @@ export function PlayerPage() {
               onBuffer={({ isBuffering }) => buffering.set(isBuffering)}
               onEnd={handleEnd}
               onError={({ message, code }) => {
-                if (!background()) error.set(message ?? code ?? t("common.failed"));
+                if (background()) return;
+                if (session()?.fallback) {
+                  fallbackToMatching();
+                  return;
+                }
+                error.set(message ?? code ?? t("common.failed"));
               }}
               class="flex-1"
             />

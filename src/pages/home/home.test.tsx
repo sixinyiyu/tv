@@ -68,7 +68,8 @@ test("see all is hidden when inline content fits in one line", () => {
   expect(sectionShowsSeeAll(row("row1", 1))).toBe(false);
   expect(sectionShowsSeeAll(row("row1", 2))).toBe(true);
   expect(sectionShowsSeeAll(row("list", 1))).toBe(false);
-  expect(sectionShowsSeeAll(row("list", 2))).toBe(true);
+  expect(sectionShowsSeeAll(row("list", 2))).toBe(false);
+  expect(sectionShowsSeeAll(row("list", 4))).toBe(false);
   expect(sectionShowsSeeAll(row("posters", 1))).toBe(false);
   expect(sectionShowsSeeAll(row("posters", 2))).toBe(true);
   expect(sectionShowsSeeAll(make("row4", { media: media(5) }))).toBe(false);

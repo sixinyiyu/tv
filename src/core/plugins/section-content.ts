@@ -32,16 +32,17 @@ export function sectionHasContent(section: Section): boolean {
 }
 
 /**
- * Whether a section with a `list` should show the header's "See all" link. Inline items from a
- * catalog plugin already contain the whole row, so when they fit in a single line there is
- * nothing more to reveal and the link would be redundant.
+ * Whether a section with a `list` should show the header's "See all" link. Only rows that reveal
+ * a partial preview in one line (grid columns / horizontal rows) benefit from the link; a `list`
+ * layout already draws every inline item as a vertical list, so "See all" would be redundant.
  */
 export function sectionShowsSeeAll(section: Section): boolean {
   if (!section.list) return false;
   const count = section.media.length;
   switch (section.layout) {
-    case "row1":
     case "list":
+      return false;
+    case "row1":
       return count === 0 || count > 1;
     case "row2":
       return count === 0 || count > 2;

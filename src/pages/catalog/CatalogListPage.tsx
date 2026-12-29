@@ -9,6 +9,7 @@ import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { findPluginById, loadCatalogList } from "../../core/plugins";
+import { playMediaDirect } from "../../core/playback/direct";
 import { nav, type CatalogListRoute } from "../../router";
 
 interface ListState {
@@ -126,7 +127,9 @@ export function CatalogListPage(props: { route: CatalogListRoute }) {
               items={state().items}
               onOpen={(item) => {
                 const info = plugin();
-                if (info) nav.openDetail(info.id, item.id, item.title);
+                if (!info) return;
+                // Keep the same priority as home/catalog cards: embedded play URLs play directly.
+                if (!playMediaDirect(info.id, item)) nav.openDetail(info.id, item.id, item.title);
               }}
               onLoadMore={loadMore}
               loading={state().loading}

@@ -17,6 +17,7 @@ import {
   gutterX,
   IconButton,
   Pressable,
+  Skeleton,
   Spinner,
   TabBarSpacer,
 } from "../../components/ui";
@@ -123,6 +124,70 @@ function SourceChip(props: { source: LiveSourceRecord; active: boolean; onPress:
         {props.source.name}
       </Text>
     </Pressable>
+  );
+}
+
+/** Loading skeleton mirroring the player + channel browser layout while the playlist loads. */
+function LivePageSkeleton(props: { phone: boolean }) {
+  const player = (
+    <View class={`min-w-0 flex-col ${GAP.compact}`}>
+      <Skeleton class="w-full rounded-(--radius)" style={{ aspectRatio: 16 / 9 }} />
+      <View class="flex-row items-center gap-2">
+        <View class="min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton class="h-5 w-1/3" round />
+          <Skeleton class="h-3 w-1/2" round />
+        </View>
+        <Skeleton class="size-9 rounded-full" />
+        <Skeleton class="size-9 rounded-full" />
+      </View>
+      <View class="flex-row items-center gap-2">
+        <Skeleton class="h-7 w-16 rounded-full" />
+        <Skeleton class="h-7 w-16 rounded-full" />
+      </View>
+    </View>
+  );
+  const browserRows = (
+    <View class="flex-col gap-3">
+      <Skeleton class="h-10 w-full rounded-xl" />
+      <View class="flex-row flex-wrap gap-1.5">
+        <Each of={[0, 1, 2, 3, 4]} key="index">
+          {(_, index) => <Skeleton class={`h-7 rounded-full ${index() === 0 ? "w-16" : "w-14"}`} />}
+        </Each>
+      </View>
+      <Each of={[0, 1, 2, 3, 4, 5, 6, 7]} key="index">
+        {() => (
+          <View class="flex-row items-center gap-3">
+            <Skeleton class="size-8 shrink-0 rounded-lg" />
+            <View class="min-w-0 flex-1 flex-col gap-1">
+              <Skeleton class="h-4 w-2/3" round />
+              <Skeleton class="h-3 w-1/3" round />
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+  return (
+    <View class="min-h-0 flex-1" accessibilityElementsHidden>
+      <If
+        when={!props.phone}
+        else={
+          <View class="min-h-0 flex-1 flex-col gap-3">
+            {player}
+            <Card padded class="min-h-0 flex-1 flex-col">
+              <View class="min-h-0 flex-1 flex-col">{browserRows}</View>
+            </Card>
+          </View>
+        }
+      >
+        <View class={`min-h-0 flex-1 flex-row items-stretch ${GAP.section}`}>
+          <View class="min-w-0 flex-1">{player}</View>
+          <Card padded class="flex h-full w-[320px] shrink-0 flex-col">
+            <View class="min-h-0 flex-1 flex-col">{browserRows}</View>
+          </Card>
+        </View>
+      </If>
+    </View>
   );
 }
 
@@ -585,12 +650,7 @@ export function LivePage(props: LivePageProps = {}) {
           >
             <If
               when={!!loaded()}
-              else={
-                <View class="flex-1 items-center justify-center">
-                  <Spinner size="lg" />
-                  <Text class="pt-3 text-[14px] text-muted-foreground">{t("live.loading")}</Text>
-                </View>
-              }
+              else={<LivePageSkeleton phone={phone()} />}
             >
               <If
                 when={!phone()}
